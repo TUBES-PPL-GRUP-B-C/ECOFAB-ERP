@@ -3,12 +3,21 @@
 namespace Tests\Feature;
 
 use App\Models\EmissionFactor;
+use App\Models\User;
+use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class EmissionFactorTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+        $this->seed(RolePermissionSeeder::class);
+    }
 
     public function test_emission_factor_preserves_value_unit_and_reference(): void
     {
@@ -60,5 +69,67 @@ class EmissionFactorTest extends TestCase
         $this->assertSame('0.12345', $factor->value_kg_co2e);
         $this->assertNull($factor->source);
         $this->assertNull($factor->year);
+    }
+
+    public function test_admin_can_access_crud_endpoints(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $factor = EmissionFactor::create([
+            'name' => 'Listrik PLN Jawa-Bali',
+            'type' => 'electricity',
+            'unit' => 'kg CO2e/kWh',
+            'value_kg_co2e' => 0.87000,
+        ]);
+
+        $this->actingAs($admin)->get('/green/faktor-emisi')->assertStatus(200);
+        $this->actingAs($admin)->get('/green/faktor-emisi/create')->assertStatus(200);
+        $this->actingAs($admin)->get("/green/faktor-emisi/{$factor->id}")->assertStatus(200);
+        $this->actingAs($admin)->get("/green/faktor-emisi/{$factor->id}/edit")->assertStatus(200);
+
+        // Store
+        $postRes = $this->actingAs($admin)->post('/green/faktor-emisi', [
+            'name' => 'Kapas Organik',
+            'type' => 'material',
+            'unit' => 'kg CO2e/kg',
+            'value_kg_co2e' => 1.25000,
+            'source' => 'Ecoinvent 3.8',
+            'year' => 2024,
+        ]);
+        $postRes->assertRedirect('/green/faktor-emisi');
+        $this->assertDatabaseHas('emission_factors', ['name' => 'Kapas Organik']);
+
+        // Update
+        $putRes = $this->actingAs($admin)->put("/green/faktor-emisi/{$factor->id}", [
+            'name' => 'Listrik PLN Jawa-Bali Rev',
+            'type' => 'electricity',
+            'unit' => 'kg CO2e/kWh',
+            'value_kg_co2e' => 0.85000,
+            'source' => 'ESDM 2024',
+            'year' => 2024,
+        ]);
+        $putRes->assertRedirect('/green/faktor-emisi');
+        $this->assertDatabaseHas('emission_factors', ['name' => 'Listrik PLN Jawa-Bali Rev']);
+
+        // Delete
+        $delRes = $this->actingAs($admin)->delete("/green/faktor-emisi/{$factor->id}");
+        $delRes->assertRedirect('/green/faktor-emisi');
+        $this->assertDatabaseMissing('emission_factors', ['id' => $factor->id]);
+    }
+
+    public function test_guest_is_redirected_to_login(): void
+    {
+        $this->get('/green/faktor-emisi')->assertRedirect('/login');
+        $this->post('/green/faktor-emisi', [])->assertRedirect('/login');
+    }
+
+    public function test_unauthorized_user_is_forbidden(): void
+    {
+        $user = User::factory()->create();
+        $user->assignRole('gudang');
+
+        $this->actingAs($user)->get('/green/faktor-emisi')->assertForbidden();
+        $this->actingAs($user)->post('/green/faktor-emisi', [])->assertForbidden();
     }
 }
