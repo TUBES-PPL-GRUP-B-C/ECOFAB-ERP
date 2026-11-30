@@ -46,17 +46,12 @@ class EcoPassportService
         abort_unless($updated === 1, 409, 'Status Eco-Passport sudah berubah atau tidak sesuai dengan tindakan ini.');
     }
 
-    /**
-     * Hasilkan QR Code SVG/PNG untuk kode paspor.
-     *
-     * @param string $passportCode
-     * @return string Konten QR code
-     */
+    /** Hasilkan SVG QR yang mengarah ke rute pindai Eco-Passport. */
     public function generateQrCode(string $passportCode): string
     {
-        $url = url('/passport/' . $passportCode);
+        $url = route('public.passport.show', ['kode' => $passportCode]);
 
-        return QrCode::size(250)->generate($url);
+        return (string) QrCode::format('svg')->size(250)->generate($url);
     }
 
     /**
