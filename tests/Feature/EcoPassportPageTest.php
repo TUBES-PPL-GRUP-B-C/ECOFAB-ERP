@@ -8,6 +8,7 @@ use App\Models\WorkOrder;
 use App\Services\EcoPassportService;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use SimpleSoftwareIO\QrCode\Generator;
 use Tests\TestCase;
 
 class EcoPassportPageTest extends TestCase
@@ -178,6 +179,19 @@ class EcoPassportPageTest extends TestCase
             ->assertOk()
             ->assertViewIs('public.passport_scan')
             ->assertDontSee($workOrder->product_name);
+    }
+
+    public function test_qr_svg_encodes_the_public_scan_route_for_the_stored_code(): void
+    {
+        $service = app(EcoPassportService::class);
+        $passport = $service->createDraft($this->workOrder('completed'));
+        $url = route('public.passport.show', ['kode' => $passport->unique_code]);
+        $expected = (new Generator())->format('svg')->size(250)->generate($url);
+
+        $svg = $service->generateQrCode($passport->unique_code);
+
+        $this->assertStringContainsString('<svg', $svg);
+        $this->assertSame((string) $expected, $svg);
     }
 
     private function workOrder(string $status): WorkOrder

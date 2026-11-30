@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Models\WasteListing;
 use App\Models\WasteRecord;
+use App\Models\WorkOrder;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -391,6 +392,45 @@ class WasteListingTest extends TestCase
         $this->delete("/produksi/limbah/{$record->id}")->assertStatus(409);
         $this->assertSame($before, $record->fresh()->getRawOriginal());
         $this->assertDatabaseHas('waste_listings', ['id' => $listing->id, 'waste_record_id' => $record->id]);
+    }
+
+    public function test_waste_recorded_at_work_order_completion_can_back_a_listing(): void
+    {
+        $workOrder = WorkOrder::create([
+            'wo_number' => 'WO-LISTING-INTEGRATION',
+            'product_name' => 'Produk uji integrasi',
+            'target_quantity' => '10.00',
+            'status' => 'in_progress',
+        ]);
+        $producer = User::factory()->create()->assignRole('produksi');
+        $this->actingAs($producer)->post(route('produksi.wo.finish', $workOrder), [
+            'actual_quantity' => '9.50',
+            'waste_type' => 'Sisa potongan kayu dari WO uji',
+            'waste_weight_kg' => '2.750',
+            'waste_condition' => 'Bagus',
+        ])->assertRedirect(route('produksi.wo.show', $workOrder))->assertSessionHasNoErrors();
+        $this->assertTrue($workOrder->refresh()->isCompleted());
+        $source = $workOrder->wasteRecords()->sole();
+
+        $this->actingAs($this->commercialUser())->get(route('bursa.listing.create'))->assertOk()
+            ->assertViewHas('wasteRecordIds', fn ($ids) => $ids->contains($source->id));
+        $attributes = array_replace($this->attributes(), ['waste_record_id' => $source->id]);
+        $this->post(route('bursa.listing.store'), array_replace($attributes, ['available_weight' => '2.751']))
+            ->assertSessionHasErrors('available_weight');
+        $this->assertDatabaseCount('waste_listings', 0);
+
+        $this->post(route('bursa.listing.store'), array_replace($attributes, ['available_weight' => '2.750']))
+            ->assertRedirect(route('bursa.listing.index'))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('waste_listings', [
+            'waste_record_id' => $source->id,
+            'available_weight' => '2.750',
+            'status' => 'draft',
+        ]);
+        $this->assertDatabaseHas('waste_records', [
+            'id' => $source->id,
+            'work_order_id' => $workOrder->id,
+            'weight_kg' => '2.750',
+        ]);
     }
 
     public function test_sold_and_unknown_sources_are_excluded_and_cannot_be_used_to_create_or_update_listings(): void
