@@ -11,6 +11,13 @@
             <a href="{{ route('penjualan.so.index') }}" class="text-sm font-semibold text-slate-600 hover:text-slate-900">
                 Kembali ke daftar
             </a>
+            @can('penjualan.create')
+                @if ($salesOrder->status === 'confirmed' && ! $salesOrder->hasActiveDelivery())
+                    <a href="{{ route('penjualan.pengiriman.create', ['sales_order_id' => $salesOrder->id]) }}" class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">
+                        + Buat Pengiriman
+                    </a>
+                @endif
+            @endcan
             @can('penjualan.update')
                 @if ($salesOrder->isEditable())
                     <a href="{{ route('penjualan.so.edit', $salesOrder) }}" class="rounded-lg bg-brand-800 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-900">
@@ -83,6 +90,48 @@
                 <td class="px-6 py-4 text-right text-base font-bold text-brand-900">{{ format_rupiah($salesOrder->total_amount) }}</td>
             </tr>
         </x-table>
+    </x-card>
+
+    <x-card title="Pengiriman & Invoice">
+        @if ($salesOrder->deliveries->isEmpty())
+            <x-empty-state
+                title="Belum ada pengiriman"
+                description="Surat jalan dan invoice untuk Sales Order ini akan muncul setelah pengiriman dibuat."
+            />
+        @else
+            <x-table>
+                <x-slot:header>
+                    <tr>
+                        <th class="px-6 py-3.5">No. Surat Jalan</th>
+                        <th class="px-6 py-3.5">Tanggal Kirim</th>
+                        <th class="px-6 py-3.5">Status Kirim</th>
+                        <th class="px-6 py-3.5">Invoice</th>
+                        <th class="px-6 py-3.5 text-right">Aksi</th>
+                    </tr>
+                </x-slot:header>
+                @foreach ($salesOrder->deliveries as $delivery)
+                    <tr>
+                        <td class="px-6 py-4 font-mono font-semibold text-brand-900">{{ $delivery->delivery_number }}</td>
+                        <td class="px-6 py-4 text-slate-600">{{ format_tanggal($delivery->delivery_date) }}</td>
+                        <td class="px-6 py-4"><x-badge :status="$delivery->status_badge">{{ $delivery->status_label }}</x-badge></td>
+                        <td class="px-6 py-4">
+                            @if ($delivery->invoice)
+                                <span class="font-mono text-xs font-semibold text-slate-800">{{ $delivery->invoice->invoice_number }}</span>
+                                <x-badge :status="$delivery->invoice->payment_status_badge" class="ml-1">{{ $delivery->invoice->payment_status_label }}</x-badge>
+                            @else
+                                —
+                            @endif
+                        </td>
+                        <td class="px-6 py-4 text-right space-x-3 whitespace-nowrap">
+                            <a href="{{ route('penjualan.pengiriman.show', $delivery) }}" class="text-xs font-semibold text-slate-600 hover:text-brand-800">Detail</a>
+                            @if ($delivery->invoice)
+                                <a href="{{ route('penjualan.invoice.pdf', $delivery->invoice) }}" class="text-xs font-semibold text-emerald-700 hover:text-emerald-900">Cetak Invoice PDF</a>
+                            @endif
+                        </td>
+                    </tr>
+                @endforeach
+            </x-table>
+        @endif
     </x-card>
 </div>
 @endsection

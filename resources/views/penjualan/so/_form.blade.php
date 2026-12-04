@@ -1,5 +1,6 @@
 @php
     $salesOrder = $salesOrder ?? null;
+    $products = $products ?? collect();
     $oldItems = old('items');
     if (is_array($oldItems)) {
         $items = array_values($oldItems);
@@ -94,10 +95,23 @@
             <tbody id="so-items-body" class="divide-y divide-slate-100 bg-white">
                 @foreach ($items as $i => $item)
                     <tr class="so-item-row">
-                        <td class="p-2">
-                            <input type="hidden" name="items[{{ $i }}][product_id]" value="{{ $item['product_id'] ?? '' }}">
-                            <input type="text" name="items[{{ $i }}][product_name]" value="{{ $item['product_name'] ?? '' }}" required
-                                placeholder="Nama produk jadi" class="{{ $cellClass }}">
+                        <td class="p-2 space-y-1.5">
+                            @if ($products->isNotEmpty())
+                                <select class="{{ $cellClass }} so-product-select" onchange="soPickProduct(this)">
+                                    <option value="">-- Pilih dari Katalog Produk (Opsional) --</option>
+                                    @foreach ($products as $product)
+                                        <option value="{{ $product->id }}"
+                                            data-name="{{ $product->name }}"
+                                            data-price="{{ (float) $product->selling_price }}"
+                                            @selected((string) ($item['product_id'] ?? '') === (string) $product->id)>
+                                            {{ $product->sku }} — {{ $product->name }} ({{ format_rupiah($product->selling_price) }})
+                                        </option>
+                                    @endforeach
+                                </select>
+                            @endif
+                            <input type="hidden" class="so-product-id" name="items[{{ $i }}][product_id]" value="{{ $item['product_id'] ?? '' }}">
+                            <input type="text" class="{{ $cellClass }} so-product-name" name="items[{{ $i }}][product_name]" value="{{ $item['product_name'] ?? '' }}" required
+                                placeholder="Nama produk jadi">
                         </td>
                         <td class="p-2">
                             <input type="number" step="0.001" min="0.001" name="items[{{ $i }}][qty]" value="{{ $item['qty'] ?? '' }}" required
@@ -135,6 +149,27 @@
 <script>
     let soIdx = {{ count($items) }};
     const soCellClass = @json($cellClass);
+    const soProductOptionsHtml = @json(
+        $products->isNotEmpty()
+            ? '<option value="">-- Pilih dari Katalog Produk (Opsional) --</option>' . $products->map(
+                fn ($p) => '<option value="' . e($p->id) . '" data-name="' . e($p->name) . '" data-price="' . (float) $p->selling_price . '">' . e($p->sku . ' — ' . $p->name . ' (' . format_rupiah($p->selling_price) . ')') . '</option>'
+            )->implode('')
+            : ''
+    );
+
+    function soPickProduct(select) {
+        const row = select.closest('.so-item-row');
+        const opt = select.options[select.selectedIndex];
+        row.querySelector('.so-product-id').value = select.value;
+        if (select.value && opt) {
+            row.querySelector('.so-product-name').value = opt.dataset.name || '';
+            const priceInput = row.querySelector('.so-price');
+            if (opt.dataset.price !== undefined) {
+                priceInput.value = opt.dataset.price;
+            }
+            soRecalc();
+        }
+    }
 
     function soFormat(n) {
         return 'Rp ' + Math.round(n).toLocaleString('id-ID');
@@ -155,10 +190,14 @@
     function soAddRow() {
         const tr = document.createElement('tr');
         tr.className = 'so-item-row';
+        const selectHtml = soProductOptionsHtml
+            ? `<select class="${soCellClass} so-product-select" onchange="soPickProduct(this)">${soProductOptionsHtml}</select>`
+            : '';
         tr.innerHTML = `
-            <td class="p-2">
-                <input type="hidden" name="items[${soIdx}][product_id]" value="">
-                <input type="text" name="items[${soIdx}][product_name]" required placeholder="Nama produk jadi" class="${soCellClass}">
+            <td class="p-2 space-y-1.5">
+                ${selectHtml}
+                <input type="hidden" class="so-product-id" name="items[${soIdx}][product_id]" value="">
+                <input type="text" class="${soCellClass} so-product-name" name="items[${soIdx}][product_name]" required placeholder="Nama produk jadi">
             </td>
             <td class="p-2">
                 <input type="number" step="0.001" min="0.001" name="items[${soIdx}][qty]" required placeholder="0" class="${soCellClass} so-qty" oninput="soRecalc()">

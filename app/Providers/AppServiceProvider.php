@@ -3,9 +3,11 @@
 namespace App\Providers;
 
 use App\Contracts\ProductStockChecker;
+use App\Contracts\ProductStockDispatcher;
 use App\Contracts\WorkOrderReadinessChecker;
 use App\Services\PendingWorkOrderReadinessChecker;
 use App\Services\ProductStockAvailabilityService;
+use App\Services\ProductStockDispatchService;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -17,6 +19,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->bind(WorkOrderReadinessChecker::class, PendingWorkOrderReadinessChecker::class);
         $this->app->bind(ProductStockChecker::class, ProductStockAvailabilityService::class);
+        $this->app->bind(ProductStockDispatcher::class, ProductStockDispatchService::class);
     }
 
     /**

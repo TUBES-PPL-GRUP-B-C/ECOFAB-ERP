@@ -4,15 +4,18 @@
 <div class="space-y-6">
     <x-page-header
         title="Penjualan & Komersial"
-        subtitle="Kelola pelanggan (FR-19), Sales Order (FR-20), serta persiapan Pengiriman & Invoice (FR-21)"
+        subtitle="Kelola pelanggan (FR-19), Sales Order (FR-20), serta Pengiriman & Invoice PDF (FR-21)"
     >
         @can('penjualan.create')
             <x-slot:actions>
                 <a href="{{ route('penjualan.customer.create') }}" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                     + Customer
                 </a>
-                <a href="{{ route('penjualan.so.create') }}" class="rounded-lg bg-brand-800 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-900">
+                <a href="{{ route('penjualan.so.create') }}" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                     + Sales Order
+                </a>
+                <a href="{{ route('penjualan.pengiriman.create') }}" class="rounded-lg bg-brand-800 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-900">
+                    + Pengiriman
                 </a>
             </x-slot:actions>
         @endcan
@@ -30,9 +33,9 @@
             subtext="FR-20 Master-Detail SO"
         />
         <x-stat-card
-            title="SO Dikonfirmasi"
-            :value="$confirmedSalesOrders"
-            subtext="Siap diproses pengiriman"
+            title="Pengiriman & Invoice"
+            :value="$totalDeliveries"
+            :subtext="'SO Dikonfirmasi: ' . $confirmedSalesOrders . ' • Belum Lunas: ' . $unpaidInvoices"
         />
         <x-stat-card
             title="Nilai Pesanan Aktif"
@@ -45,6 +48,9 @@
         <x-slot:actions>
             <a href="{{ route('penjualan.customer.index') }}" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
                 Daftar Customer
+            </a>
+            <a href="{{ route('penjualan.pengiriman.index') }}" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                Pengiriman & Invoice
             </a>
             <a href="{{ route('penjualan.so.index') }}" class="rounded-lg bg-brand-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-900">
                 Lihat Semua SO

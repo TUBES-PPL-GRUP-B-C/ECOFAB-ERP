@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Customer;
+use App\Models\Delivery;
+use App\Models\Product;
 use App\Models\SalesOrder;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
@@ -242,6 +244,13 @@ class SalesOrderTest extends TestCase
     {
         $this->actingAs($this->salesUser());
 
+        $product = Product::create([
+            'sku' => 'PRD-KRT-01',
+            'name' => 'Kursi Rotan',
+            'unit' => 'pcs',
+            'selling_price' => 100000,
+        ]);
+
         Schema::create('product_stocks', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('product_id');
@@ -250,47 +259,48 @@ class SalesOrderTest extends TestCase
         });
 
         DB::table('product_stocks')->insert([
-            'product_id' => 10,
+            'product_id' => $product->id,
             'warehouse_id' => 1,
             'qty' => 5.000,
         ]);
 
         $this->from('/penjualan/so/create')
             ->post('/penjualan/so', $this->payload([
-                ['product_id' => 10, 'product_name' => 'Kursi Rotan', 'qty' => 3, 'unit_price' => 100000],
-                ['product_id' => 10, 'product_name' => 'Kursi Rotan', 'qty' => 3, 'unit_price' => 100000],
+                ['product_id' => $product->id, 'product_name' => 'Kursi Rotan', 'qty' => 3, 'unit_price' => 100000],
+                ['product_id' => $product->id, 'product_name' => 'Kursi Rotan', 'qty' => 3, 'unit_price' => 100000],
             ]))
             ->assertRedirect('/penjualan/so/create')
             ->assertSessionHasErrors(['items.1.qty']);
 
         $this->assertDatabaseCount('sales_orders', 0);
         $this->assertDatabaseCount('sales_order_items', 0);
-        $this->assertSame(5.0, (float) DB::table('product_stocks')->where('product_id', 10)->sum('qty'));
+        $this->assertSame(5.0, (float) DB::table('product_stocks')->where('product_id', $product->id)->sum('qty'));
 
         $response = $this->post('/penjualan/so', $this->payload([
-            ['product_id' => 10, 'product_name' => 'Kursi Rotan', 'qty' => 4, 'unit_price' => 100000],
+            ['product_id' => $product->id, 'product_name' => 'Kursi Rotan', 'qty' => 4, 'unit_price' => 100000],
         ], 'confirmed'));
 
         $so = SalesOrder::firstOrFail();
         $response->assertRedirect("/penjualan/so/{$so->id}");
         $this->assertDatabaseCount('sales_orders', 1);
         $this->assertDatabaseCount('sales_order_items', 1);
-        $this->assertSame(5.0, (float) DB::table('product_stocks')->where('product_id', 10)->sum('qty'));
+        $this->assertSame(5.0, (float) DB::table('product_stocks')->where('product_id', $product->id)->sum('qty'));
     }
 
     public function test_sales_order_with_deliveries_cannot_be_edited_or_deleted(): void
     {
-        $this->actingAs($this->salesUser());
+        $user = $this->salesUser();
+        $this->actingAs($user);
         $this->post('/penjualan/so', $this->payload(null, 'draft'));
         $so = SalesOrder::firstOrFail();
 
-        Schema::create('deliveries', function (Blueprint $table) {
-            $table->id();
-            $table->unsignedBigInteger('sales_order_id');
-        });
-
-        DB::table('deliveries')->insert([
+        Delivery::create([
+            'delivery_number' => 'SJ-TEST-001',
             'sales_order_id' => $so->id,
+            'delivery_date' => '2026-12-04',
+            'status' => 'draft',
+            'ship_address' => 'Jl. Pengujian No. 1',
+            'created_by' => $user->id,
         ]);
 
         $this->get("/penjualan/so/{$so->id}/edit")
