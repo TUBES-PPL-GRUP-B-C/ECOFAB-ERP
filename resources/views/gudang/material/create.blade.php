@@ -63,7 +63,7 @@
                     <option value="">-- Pilih Faktor Emisi Karbon (Opsional) --</option>
                     @foreach($emissionFactors as $ef)
                         <option value="{{ $ef->id }}" @selected(old('emission_factor_id') == $ef->id)>
-                            {{ $ef->name }} ({{ number_format($ef->value_kg_co2e, 4) }} kg CO₂e / {{ $ef->unit }})
+                            {{ $ef->name }} ({{ format_emisi($ef->value_kg_co2e, 4) }} / {{ $ef->unit }})
                         </option>
                     @endforeach
                 </select>

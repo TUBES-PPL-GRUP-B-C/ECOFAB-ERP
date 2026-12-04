@@ -26,7 +26,7 @@
                     class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20"
                 >
             </div>
-            <div class="sm:w-44">
+            <div class="sm:w-40">
                 <select
                     name="type"
                     class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20"
@@ -38,11 +38,33 @@
                     <option value="out" @selected(request('type') === 'out')>Keluar (Out)</option>
                 </select>
             </div>
+            <div class="sm:w-44">
+                <select
+                    name="warehouse_id"
+                    class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20"
+                >
+                    <option value="">Semua Gudang</option>
+                    @foreach($warehouses as $wh)
+                        <option value="{{ $wh->id }}" @selected((string) request('warehouse_id') === (string) $wh->id)>{{ $wh->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="sm:w-44">
+                <select
+                    name="material_id"
+                    class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20"
+                >
+                    <option value="">Semua Material</option>
+                    @foreach($materials as $mat)
+                        <option value="{{ $mat->id }}" @selected((string) request('material_id') === (string) $mat->id)>{{ $mat->sku }} - {{ $mat->name }}</option>
+                    @endforeach
+                </select>
+            </div>
             <div class="flex items-center gap-2">
                 <button type="submit" class="rounded-lg bg-brand-800 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-900">
                     Filter
                 </button>
-                @if (request()->filled('cari') || request()->filled('type'))
+                @if (request()->filled('cari') || request()->filled('type') || request()->filled('warehouse_id') || request()->filled('material_id'))
                     <a href="{{ route('gudang.mutasi.index') }}" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
                         Reset
                     </a>
@@ -74,28 +96,41 @@
                     @foreach ($movements as $m)
                         <tr class="hover:bg-slate-50/80 transition-colors">
                             <td class="whitespace-nowrap px-6 py-4 text-xs text-slate-600">
-                                <span class="font-semibold text-slate-800">{{ $m->movement_date?->format('d/m/Y') }}</span>
+                                <span class="font-semibold text-slate-800">{{ format_tanggal($m->movement_date) }}</span>
                                 <span class="block text-[11px] text-slate-400">{{ $m->movement_date?->format('H:i') }} WIB</span>
                             </td>
                             <td class="whitespace-nowrap px-6 py-4 text-center">
-                                <x-badge variant="{{ $m->type === 'in' ? 'success' : ($m->type === 'out' ? 'danger' : ($m->type === 'transfer' ? 'info' : 'warning')) }}">
+                                @php
+                                    $badgeStatus = match($m->type) {
+                                        'in' => 'selesai',
+                                        'out' => 'kritis',
+                                        'transfer' => 'proses',
+                                        default => 'menunggu',
+                                    };
+                                @endphp
+                                <x-badge :status="$badgeStatus">
                                     {{ strtoupper($m->type) }}
                                 </x-badge>
                             </td>
                             <td class="px-6 py-4 text-sm font-semibold text-slate-900">
-                                {{ $m->material?->name ?? 'Material #' . $m->material_id }}
+                                <a href="{{ route('gudang.mutasi.show', $m->id) }}" class="hover:underline text-brand-800">
+                                    {{ $m->material?->name ?? 'Material #' . $m->material_id }}
+                                </a>
                                 <span class="block font-mono text-xs font-normal text-slate-500">{{ $m->material?->sku }}</span>
                             </td>
                             <td class="px-6 py-4 text-xs text-slate-700">{{ $m->fromWarehouse?->name ?? '-' }}</td>
                             <td class="px-6 py-4 text-xs text-slate-700">{{ $m->toWarehouse?->name ?? '-' }}</td>
                             <td class="whitespace-nowrap px-6 py-4 text-right text-sm font-bold text-slate-900">
-                                {{ number_format($m->qty, 2) }} <span class="text-xs font-normal text-slate-500">{{ $m->material?->unit }}</span>
+                                {{ format_angka($m->qty, 2) }} <span class="text-xs font-normal text-slate-500">{{ $m->material?->unit }}</span>
                             </td>
                             <td class="px-6 py-4 text-xs text-slate-500">
                                 <span class="font-semibold text-slate-700">{{ $m->reference_type ?? '-' }}</span>
                                 <span class="block text-slate-400 truncate max-w-xs">{{ $m->notes }}</span>
                             </td>
-                            <td class="whitespace-nowrap px-6 py-4 text-right text-sm">
+                            <td class="whitespace-nowrap px-6 py-4 text-right text-sm space-x-2">
+                                <a href="{{ route('gudang.mutasi.show', $m->id) }}" class="text-slate-600 hover:text-slate-900 text-xs font-semibold">
+                                    Detail
+                                </a>
                                 @can('gudang.update')
                                     <a href="{{ route('gudang.mutasi.edit', $m->id) }}" class="text-brand-600 hover:text-brand-800 text-xs font-semibold">
                                         Catatan

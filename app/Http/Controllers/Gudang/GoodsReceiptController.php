@@ -28,12 +28,14 @@ class GoodsReceiptController extends Controller
 
         $receipts = GoodsReceipt::search($request->cari, $searchColumns)
             ->filter($request->only(['status', 'warehouse_id']))
-            ->with(['warehouse', 'items.material'])
+            ->with(['warehouse', 'items.material', 'receiver'])
             ->latest('received_date')
             ->paginate(15)
             ->withQueryString();
 
-        return view('gudang.grn.index', compact('receipts'));
+        $warehouses = Warehouse::orderBy('name')->get(['id', 'name']);
+
+        return view('gudang.grn.index', compact('receipts', 'warehouses'));
     }
 
     public function create(): View
@@ -98,7 +100,7 @@ class GoodsReceiptController extends Controller
 
     public function show(int $id): View
     {
-        $receipt = GoodsReceipt::with(['warehouse', 'items.material'])->findOrFail($id);
+        $receipt = GoodsReceipt::with(['warehouse', 'items.material', 'receiver'])->findOrFail($id);
 
         return view('gudang.grn.show', compact('receipt'));
     }
@@ -128,6 +130,10 @@ class GoodsReceiptController extends Controller
     public function destroy(int $id): RedirectResponse
     {
         $receipt = GoodsReceipt::with('items')->findOrFail($id);
+
+        if ($receipt->status === 'cancelled') {
+            return back()->with('error', "Dokumen GRN {$receipt->grn_number} sudah dibatalkan sebelumnya.");
+        }
 
         try {
             DB::transaction(function () use ($receipt) {

@@ -29,7 +29,7 @@
                 </div>
                 <div class="flex justify-between">
                     <span class="text-slate-500">Tanggal Diterima:</span>
-                    <span class="text-slate-800">{{ $receipt->received_date?->format('d/m/Y') }}</span>
+                    <span class="text-slate-800">{{ format_tanggal($receipt->received_date) }}</span>
                 </div>
             </div>
 
@@ -39,9 +39,17 @@
             </div>
 
             <div class="flex justify-between items-center pt-4 border-t border-slate-100">
-                <button type="button" onclick="if(confirm('Batalkan dokumen GRN ini? Saldo stok yang telah diterima akan ditarik kembali.')) document.getElementById('cancel-grn-form').submit();" class="text-xs font-semibold text-rose-600 hover:text-rose-800">
-                    Batalkan GRN & Kembalikan Stok
-                </button>
+                @if($receipt->status === 'received')
+                    @can('gudang.delete')
+                        <button type="button" onclick="if(confirm('Batalkan dokumen GRN ini? Saldo stok yang telah diterima akan ditarik kembali.')) document.getElementById('cancel-grn-form').submit();" class="text-xs font-semibold text-rose-600 hover:text-rose-800">
+                            Batalkan GRN & Kembalikan Stok
+                        </button>
+                    @else
+                        <span></span>
+                    @endcan
+                @else
+                    <span class="text-xs font-semibold text-rose-600">Dokumen sudah dibatalkan</span>
+                @endif
                 <div class="flex gap-2">
                     <a href="{{ route('gudang.grn.index') }}" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                         Batal

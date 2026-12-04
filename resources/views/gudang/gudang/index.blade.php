@@ -82,13 +82,13 @@
                                 {{ $wh->address ?? '-' }}
                             </td>
                             <td class="whitespace-nowrap px-6 py-4 text-right text-sm text-slate-700">
-                                {{ $wh->capacity ? number_format($wh->capacity, 2) . ' m³' : 'Tidak Dibatasi' }}
+                                {{ $wh->capacity ? format_angka($wh->capacity, 2) . ' m³' : 'Tidak Dibatasi' }}
                             </td>
                             <td class="whitespace-nowrap px-6 py-4 text-center">
-                                <x-badge variant="info">{{ $wh->material_stocks_count }} jenis</x-badge>
+                                <x-badge status="proses">{{ format_angka($wh->material_stocks_count) }} jenis</x-badge>
                             </td>
                             <td class="whitespace-nowrap px-6 py-4 text-center">
-                                <x-badge variant="{{ $wh->status === 'active' ? 'success' : 'neutral' }}">
+                                <x-badge :status="$wh->status === 'active' ? 'aktif' : 'tidak_aktif'">
                                     {{ $wh->status === 'active' ? 'Aktif' : 'Nonaktif' }}
                                 </x-badge>
                             </td>

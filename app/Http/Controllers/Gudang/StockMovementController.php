@@ -93,6 +93,14 @@ class StockMovementController extends Controller
         }
     }
 
+    public function show(int $id): View
+    {
+        $movement = StockMovement::with(['material', 'fromWarehouse', 'toWarehouse', 'creator'])
+            ->findOrFail($id);
+
+        return view('gudang.mutasi.show', compact('movement'));
+    }
+
     public function edit(int $id): View
     {
         $movement = StockMovement::findOrFail($id);
@@ -118,8 +126,13 @@ class StockMovementController extends Controller
     public function destroy(int $id): RedirectResponse
     {
         $movement = StockMovement::findOrFail($id);
+
+        if (str_starts_with((string) $movement->notes, '[DIBATALKAN]')) {
+            return back()->with('error', 'Mutasi stok ini sudah ditandai dibatalkan sebelumnya.');
+        }
+
         $movement->update([
-            'notes' => '[DIBATALKAN] ' . ($movement->notes ?? ''),
+            'notes' => trim('[DIBATALKAN] ' . ($movement->notes ?? '')),
         ]);
 
         return redirect()->route('gudang.mutasi.index')
