@@ -81,6 +81,27 @@ class EcoPassportPageTest extends TestCase
             ->assertSeeInOrder(['<td', $completed->wo_number, $completed->product_name, 'Draft'], false);
     }
 
+    public function test_an_out_of_range_page_redirects_to_the_last_passport_page(): void
+    {
+        $viewer = User::factory()->create()->givePermissionTo('passport.view');
+        $this->actingAs($viewer);
+
+        $this->get(route('passport.index', ['page' => 99]))
+            ->assertRedirect(route('passport.index'));
+        $this->get(route('passport.index'))->assertOk()->assertSee('Belum ada Eco-Passport');
+
+        $workOrder = $this->workOrder('completed');
+        $service = app(EcoPassportService::class);
+        $oldest = $service->createDraft($workOrder);
+        for ($index = 0; $index < 10; $index++) {
+            $service->createDraft($workOrder);
+        }
+
+        $lastPage = route('passport.index', ['page' => 2]);
+        $this->get(route('passport.index', ['page' => 99]))->assertRedirect($lastPage);
+        $this->get($lastPage)->assertOk()->assertSee($oldest->unique_code);
+    }
+
     public function test_invalid_or_ineligible_work_orders_do_not_create_a_draft(): void
     {
         $unfinished = $this->workOrder('in_progress');
