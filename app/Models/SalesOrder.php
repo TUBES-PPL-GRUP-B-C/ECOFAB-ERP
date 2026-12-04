@@ -6,7 +6,7 @@ use App\Traits\Searchable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\Schema;
 
 class SalesOrder extends Model
@@ -47,6 +47,16 @@ class SalesOrder extends Model
         return $this->hasMany(SalesOrderItem::class);
     }
 
+    public function deliveries(): HasMany
+    {
+        return $this->hasMany(Delivery::class);
+    }
+
+    public function invoice(): HasOne
+    {
+        return $this->hasOne(Invoice::class);
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
@@ -71,8 +81,13 @@ class SalesOrder extends Model
 
     public function hasDeliveries(): bool
     {
+        return Schema::hasTable('deliveries') && $this->deliveries()->exists();
+    }
+
+    public function hasActiveDelivery(): bool
+    {
         return Schema::hasTable('deliveries')
-            && DB::table('deliveries')->where('sales_order_id', $this->id)->exists();
+            && $this->deliveries()->where('status', '!=', 'cancelled')->exists();
     }
 
     public function isEditable(): bool

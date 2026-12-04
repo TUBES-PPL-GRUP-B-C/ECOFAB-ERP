@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Penjualan\CustomerController;
+use App\Http\Controllers\Penjualan\DeliveryController;
 use App\Http\Controllers\Penjualan\SalesDashboardController;
 use App\Http\Controllers\Penjualan\SalesOrderController;
 use Illuminate\Support\Facades\Route;
@@ -43,8 +44,22 @@ Route::middleware(['auth', 'permission:penjualan.view'])->group(function () {
     Route::delete('/so/{so}', [SalesOrderController::class, 'destroy'])
         ->middleware('permission:penjualan.delete')->name('penjualan.so.destroy');
 
-    // FR-21 (Sprint 2)
-    Route::get('/pengiriman', function () {
-        return view('penjualan.pengiriman.index');
-    })->name('penjualan.pengiriman.index');
+    // FR-21 Kelola Pengiriman (Surat Jalan) & Invoice PDF
+    Route::get('/pengiriman', [DeliveryController::class, 'index'])->name('penjualan.pengiriman.index');
+    Route::get('/pengiriman/create', [DeliveryController::class, 'create'])
+        ->middleware('permission:penjualan.create')->name('penjualan.pengiriman.create');
+    Route::post('/pengiriman', [DeliveryController::class, 'store'])
+        ->middleware('permission:penjualan.create')->name('penjualan.pengiriman.store');
+    Route::get('/pengiriman/{pengiriman}/pdf', [DeliveryController::class, 'printDeliveryNote'])
+        ->name('penjualan.pengiriman.pdf');
+    Route::get('/pengiriman/{pengiriman}', [DeliveryController::class, 'show'])->name('penjualan.pengiriman.show');
+    Route::get('/pengiriman/{pengiriman}/edit', [DeliveryController::class, 'edit'])
+        ->middleware('permission:penjualan.update')->name('penjualan.pengiriman.edit');
+    Route::put('/pengiriman/{pengiriman}', [DeliveryController::class, 'update'])
+        ->middleware('permission:penjualan.update')->name('penjualan.pengiriman.update');
+    Route::delete('/pengiriman/{pengiriman}', [DeliveryController::class, 'destroy'])
+        ->middleware('permission:penjualan.delete')->name('penjualan.pengiriman.destroy');
+
+    Route::get('/invoice/{invoice}/pdf', [DeliveryController::class, 'printInvoice'])
+        ->name('penjualan.invoice.pdf');
 });

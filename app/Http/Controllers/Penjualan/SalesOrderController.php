@@ -6,6 +6,7 @@ use App\Contracts\ProductStockChecker;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Penjualan\SalesOrderRequest;
 use App\Models\Customer;
+use App\Models\Product;
 use App\Models\SalesOrder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -39,6 +40,7 @@ class SalesOrderController extends Controller
     {
         return view('penjualan.so.create', [
             'customers' => Customer::orderBy('name')->get(['id', 'code', 'name']),
+            'products' => Product::orderBy('name')->get(['id', 'sku', 'name', 'unit', 'selling_price']),
             'soNumber' => SalesOrder::generateNumber(),
             'stockIntegrated' => $this->stockChecker->isIntegrated(),
         ]);
@@ -73,7 +75,7 @@ class SalesOrderController extends Controller
 
     public function show(SalesOrder $so): View
     {
-        $so->load(['customer', 'items', 'creator']);
+        $so->load(['customer', 'items', 'creator', 'deliveries.invoice', 'invoice']);
 
         return view('penjualan.so.show', ['salesOrder' => $so]);
     }
@@ -97,6 +99,7 @@ class SalesOrderController extends Controller
         return view('penjualan.so.edit', [
             'salesOrder' => $so,
             'customers' => Customer::orderBy('name')->get(['id', 'code', 'name']),
+            'products' => Product::orderBy('name')->get(['id', 'sku', 'name', 'unit', 'selling_price']),
             'stockIntegrated' => $this->stockChecker->isIntegrated(),
         ]);
     }
