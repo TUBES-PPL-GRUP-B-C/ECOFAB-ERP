@@ -13,11 +13,17 @@ use Illuminate\View\View;
 
 class EcoPassportController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): View|RedirectResponse
     {
         $passports = EcoPassport::with('workOrder:id,wo_number,product_name')
             ->latest('id')
             ->paginate(10);
+
+        if ($passports->currentPage() > $passports->lastPage()) {
+            $page = $passports->lastPage();
+
+            return redirect()->route('passport.index', $page === 1 ? [] : ['page' => $page]);
+        }
 
         $workOrders = collect();
         if ($request->user()->can('passport.create')) {
