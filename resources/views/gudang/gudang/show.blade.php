@@ -28,13 +28,13 @@
                 </div>
                 <div class="py-2.5 flex justify-between">
                     <dt class="text-slate-500">Kapasitas</dt>
-                    <dd class="font-semibold text-slate-900">{{ $warehouse->capacity ? number_format($warehouse->capacity, 2) . ' m³' : 'Tidak Dibatasi' }}</dd>
+                    <dd class="font-semibold text-slate-900">{{ $warehouse->capacity ? format_angka($warehouse->capacity, 2) . ' m³' : 'Tidak Dibatasi' }}</dd>
                 </div>
                 <div class="py-2.5 flex justify-between">
                     <dt class="text-slate-500">Status</dt>
                     <dd>
-                        <x-badge variant="{{ $warehouse->status === 'active' ? 'success' : 'neutral' }}">
-                            {{ strtoupper($warehouse->status) }}
+                        <x-badge :status="$warehouse->status === 'active' ? 'aktif' : 'tidak_aktif'">
+                            {{ $warehouse->status === 'active' ? 'Aktif' : 'Nonaktif' }}
                         </x-badge>
                     </dd>
                 </div>
@@ -67,7 +67,7 @@
                                     <td class="whitespace-nowrap px-6 py-3 font-mono text-xs font-bold text-slate-700">{{ $st->material?->sku }}</td>
                                     <td class="px-6 py-3 text-sm font-semibold text-slate-900">{{ $st->material?->name }}</td>
                                     <td class="px-6 py-3 text-xs text-slate-500">{{ $st->material?->category }}</td>
-                                    <td class="whitespace-nowrap px-6 py-3 text-right text-sm font-bold text-slate-900">{{ number_format($st->qty, 2) }}</td>
+                                    <td class="whitespace-nowrap px-6 py-3 text-right text-sm font-bold text-slate-900">{{ format_angka($st->qty, 2) }}</td>
                                     <td class="whitespace-nowrap px-6 py-3 text-xs text-slate-600">{{ $st->material?->unit }}</td>
                                 </tr>
                             @endforeach

@@ -19,6 +19,12 @@ class MaterialController extends Controller
             ->filter($request->only(['category']))
             ->with(['emissionFactor', 'stocks.warehouse']);
 
+        if ($request->input('status_stok') === 'kritis') {
+            $query->whereRaw('COALESCE((SELECT SUM(qty) FROM material_stocks WHERE material_stocks.material_id = materials.id), 0) <= materials.min_stock');
+        } elseif ($request->input('status_stok') === 'aman') {
+            $query->whereRaw('COALESCE((SELECT SUM(qty) FROM material_stocks WHERE material_stocks.material_id = materials.id), 0) > materials.min_stock');
+        }
+
         $materials = $query->orderBy('name')->paginate(15)->withQueryString();
 
         $categories = Material::select('category')->distinct()->pluck('category');

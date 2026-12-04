@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\GoodsReceipt;
 use App\Models\Material;
 use App\Models\MaterialStock;
+use App\Models\StockMovement;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\StockService;
@@ -155,5 +157,109 @@ class GudangTest extends TestCase
             'warehouse_id' => $wh->id,
             'qty'          => 25.00,
         ]);
+    }
+
+    public function test_gudang_dashboard_and_critical_stock_filter(): void
+    {
+        $wh = Warehouse::create(['code' => 'WH-FLT', 'name' => 'Gudang Filter', 'status' => 'active']);
+
+        $matKritis = Material::create([
+            'sku'       => 'MAT-KRT-01',
+            'name'      => 'Bahan Kritis',
+            'category'  => 'Rotan',
+            'unit'      => 'kg',
+            'min_stock' => 50.00,
+            'unit_cost' => 10000.00,
+        ]);
+
+        $matAman = Material::create([
+            'sku'       => 'MAT-AMN-01',
+            'name'      => 'Bahan Aman',
+            'category'  => 'Kayu',
+            'unit'      => 'kg',
+            'min_stock' => 10.00,
+            'unit_cost' => 20000.00,
+        ]);
+
+        app(StockService::class)->addStock($matAman->id, $wh->id, 50.00, 'INITIAL');
+
+        $this->actingAs($this->gudangUser)->get(route('gudang.index'))->assertOk();
+
+        $resKritis = $this->actingAs($this->gudangUser)->get(route('gudang.material.index', ['status_stok' => 'kritis']));
+        $resKritis->assertOk();
+        $resKritis->assertSee('Bahan Kritis');
+        $resKritis->assertDontSee('Bahan Aman');
+    }
+
+    public function test_stock_movement_detail_and_rbac_per_action(): void
+    {
+        $wh = Warehouse::create(['code' => 'WH-RBAC', 'name' => 'Gudang RBAC', 'status' => 'active']);
+        $material = Material::create([
+            'sku'       => 'MAT-RBAC-01',
+            'name'      => 'Material RBAC',
+            'category'  => 'Kayu',
+            'unit'      => 'kg',
+            'min_stock' => 10.00,
+            'unit_cost' => 15000.00,
+        ]);
+
+        $movement = app(StockService::class)->addStock($material->id, $wh->id, 40.00, 'INITIAL');
+
+        $this->actingAs($this->gudangUser)
+            ->get(route('gudang.mutasi.show', $movement->id))
+            ->assertOk()
+            ->assertSee('Material RBAC');
+
+        // Peran pembelian hanya punya gudang.view, tidak boleh create/delete data gudang (NFR-03)
+        $pembelianUser = User::factory()->create();
+        $pembelianUser->assignRole('pembelian');
+
+        $this->actingAs($pembelianUser)->get(route('gudang.material.index'))->assertOk();
+        $this->actingAs($pembelianUser)->get(route('gudang.gudang.create'))->assertStatus(403);
+        $this->actingAs($pembelianUser)->post(route('gudang.gudang.store'), [
+            'code'   => 'WH-ILLEGAL',
+            'name'   => 'Gudang Ilegal',
+            'status' => 'active',
+        ])->assertStatus(403);
+        $this->actingAs($pembelianUser)->delete(route('gudang.mutasi.destroy', $movement->id))->assertStatus(403);
+
+        // Admin/Gudang membatalkan mutasi (idempoten, riwayat tetap ada)
+        $this->actingAs($this->gudangUser)->delete(route('gudang.mutasi.destroy', $movement->id))
+            ->assertRedirect(route('gudang.mutasi.index'));
+        $this->assertStringStartsWith('[DIBATALKAN]', (string) StockMovement::find($movement->id)->notes);
+    }
+
+    public function test_grn_cannot_be_cancelled_twice(): void
+    {
+        $wh = Warehouse::create(['code' => 'WH-GRN2', 'name' => 'Gudang GRN 2', 'status' => 'active']);
+        $material = Material::create([
+            'sku'       => 'MAT-GRN-02',
+            'name'      => 'Rotan GRN',
+            'category'  => 'Rotan',
+            'unit'      => 'kg',
+            'min_stock' => 5.00,
+            'unit_cost' => 30000.00,
+        ]);
+
+        $this->actingAs($this->gudangUser)->post(route('gudang.grn.store'), [
+            'grn_number'    => 'GRN-DBL-01',
+            'warehouse_id'  => $wh->id,
+            'received_date' => date('Y-m-d'),
+            'items'         => [
+                ['material_id' => $material->id, 'qty_received' => 20.00],
+            ],
+        ])->assertRedirect(route('gudang.grn.index'));
+
+        $grn = GoodsReceipt::where('grn_number', 'GRN-DBL-01')->firstOrFail();
+
+        $this->actingAs($this->gudangUser)->delete(route('gudang.grn.destroy', $grn->id))
+            ->assertRedirect(route('gudang.grn.index'));
+        $this->assertEquals('cancelled', $grn->fresh()->status);
+        $this->assertEquals(0.0, (float) MaterialStock::where('material_id', $material->id)->where('warehouse_id', $wh->id)->value('qty'));
+
+        // Pembatalan kedua ditolak dan saldo tidak berubah
+        $this->actingAs($this->gudangUser)->delete(route('gudang.grn.destroy', $grn->id))
+            ->assertSessionHas('error');
+        $this->assertEquals(0.0, (float) MaterialStock::where('material_id', $material->id)->where('warehouse_id', $wh->id)->value('qty'));
     }
 }
