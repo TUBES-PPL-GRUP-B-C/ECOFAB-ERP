@@ -41,4 +41,8 @@ Route::middleware(['auth', 'permission:pembelian.view'])->group(function () {
         ->middleware('permission:pembelian.update')->name('pembelian.po.update');
     Route::delete('/po/{po}', [PurchaseOrderController::class, 'destroy'])
         ->middleware('permission:pembelian.delete')->name('pembelian.po.destroy');
+    Route::post('/po/{po}/ajukan', [PurchaseOrderController::class, 'submit'])
+        ->middleware('permission:pembelian.update')->name('pembelian.po.submit');
+    Route::post('/po/{po}/approve', [PurchaseOrderController::class, 'approve'])
+        ->middleware('permission:po.approve')->name('pembelian.po.approve');
 });

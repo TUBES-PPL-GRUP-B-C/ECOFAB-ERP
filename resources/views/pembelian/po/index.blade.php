@@ -111,9 +111,26 @@
                                 Detail
                             </a>
                             @can('pembelian.update')
-                                @if ($po->isDraft() && ! $po->hasGoodsReceipts())
+                                @if ($po->canBeSubmitted())
                                     <a href="{{ route('pembelian.po.edit', $po) }}" class="text-xs font-semibold text-brand-800 hover:text-brand-950">
                                         Ubah
+                                    </a>
+                                    <form action="{{ route('pembelian.po.submit', $po) }}" method="POST" class="inline">
+                                        @csrf
+                                        <button
+                                            type="submit"
+                                            onclick="return confirm('Ajukan Purchase Order {{ $po->po_number }} untuk persetujuan Admin?')"
+                                            class="text-xs font-semibold text-sky-700 hover:text-sky-900"
+                                        >
+                                            Ajukan
+                                        </button>
+                                    </form>
+                                @endif
+                            @endcan
+                            @can('po.approve')
+                                @if ($po->canBeApproved())
+                                    <a href="{{ route('pembelian.po.show', $po) }}" class="text-xs font-semibold text-emerald-700 hover:text-emerald-900">
+                                        Approve
                                     </a>
                                 @endif
                             @endcan

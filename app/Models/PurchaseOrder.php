@@ -83,6 +83,21 @@ class PurchaseOrder extends Model
         return $this->status === self::STATUS_DRAFT;
     }
 
+    public function isSubmitted(): bool
+    {
+        return $this->status === self::STATUS_SUBMITTED;
+    }
+
+    public function canBeSubmitted(): bool
+    {
+        return $this->isDraft() && ! $this->hasGoodsReceipts();
+    }
+
+    public function canBeApproved(): bool
+    {
+        return $this->isSubmitted() && ! $this->hasGoodsReceipts();
+    }
+
     public function hasGoodsReceipts(): bool
     {
         return Schema::hasTable('goods_receipts') && $this->goodsReceipts()->exists();

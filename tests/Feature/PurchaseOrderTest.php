@@ -468,6 +468,170 @@ class PurchaseOrderTest extends TestCase
         $this->assertDatabaseHas('purchase_orders', ['id' => $grnLinkedPo->id]);
     }
 
+    public function test_pembelian_staff_can_submit_draft_po_but_cannot_approve_it(): void
+    {
+        $pembelianUser = $this->pembelianUser();
+        $supplier = $this->createSupplier('SUP-SUB-01', 'CV Rotan Lestari');
+        $material = $this->createMaterial('MAT-SUB-01', 'Rotan Pitrit', 'rotan', 'kg', 40000);
+
+        $emptyDraftPo = PurchaseOrder::create([
+            'po_number' => 'PO-EMPTY-001',
+            'supplier_id' => $supplier->id,
+            'order_date' => '2026-11-20',
+            'status' => PurchaseOrder::STATUS_DRAFT,
+        ]);
+
+        $draftPo = PurchaseOrder::create([
+            'po_number' => 'PO-SUB-001',
+            'supplier_id' => $supplier->id,
+            'order_date' => '2026-11-20',
+            'status' => PurchaseOrder::STATUS_DRAFT,
+        ]);
+        $draftPo->items()->create([
+            'material_id' => $material->id,
+            'qty' => 10,
+            'unit_price' => 40000,
+        ]);
+        $draftPo->recalculateTotal();
+
+        $viewer = User::factory()->create();
+        $viewer->givePermissionTo('pembelian.view');
+        $this->actingAs($viewer)->post("/pembelian/po/{$draftPo->id}/ajukan")->assertForbidden();
+        $this->post("/pembelian/po/{$draftPo->id}/approve")->assertForbidden();
+
+        $this->actingAs($pembelianUser);
+        $this->post("/pembelian/po/{$emptyDraftPo->id}/ajukan")->assertStatus(409);
+
+        $this->get("/pembelian/po/{$draftPo->id}")
+            ->assertOk()
+            ->assertSee('Ajukan PO')
+            ->assertDontSee('Setujui PO');
+
+        $this->post("/pembelian/po/{$draftPo->id}/ajukan")
+            ->assertRedirect("/pembelian/po/{$draftPo->id}");
+
+        $draftPo->refresh();
+        $this->assertSame(PurchaseOrder::STATUS_SUBMITTED, $draftPo->status);
+        $this->assertTrue($draftPo->isSubmitted());
+
+        // Pengajuan ulang harus ditolak (409)
+        $this->post("/pembelian/po/{$draftPo->id}/ajukan")->assertStatus(409);
+
+        // Staf pembelian tidak memiliki izin po.approve (403)
+        $this->post("/pembelian/po/{$draftPo->id}/approve", [
+            'decision' => PurchaseOrder::STATUS_APPROVED,
+        ])->assertForbidden();
+
+        $this->assertSame(PurchaseOrder::STATUS_SUBMITTED, $draftPo->fresh()->status);
+    }
+
+    public function test_admin_can_approve_or_reject_submitted_po_and_blocks_invalid_transitions(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $this->actingAs($admin);
+
+        $supplier = $this->createSupplier('SUP-APR-01', 'PT Kayu Sirkular');
+        $material = $this->createMaterial('MAT-APR-01', 'Kayu Mahoni FSC', 'kayu', 'kg', 55000);
+
+        $draftPo = PurchaseOrder::create([
+            'po_number' => 'PO-DRAFT-APR-001',
+            'supplier_id' => $supplier->id,
+            'order_date' => '2026-11-20',
+            'status' => PurchaseOrder::STATUS_DRAFT,
+        ]);
+        $draftPo->items()->create([
+            'material_id' => $material->id,
+            'qty' => 5,
+            'unit_price' => 55000,
+        ]);
+
+        // Admin tidak boleh langsung menyetujui PO yang masih Draft (harus Diajukan terlebih dahulu)
+        $this->post("/pembelian/po/{$draftPo->id}/approve")->assertStatus(409);
+
+        $submittedForApprove = PurchaseOrder::create([
+            'po_number' => 'PO-APR-001',
+            'supplier_id' => $supplier->id,
+            'order_date' => '2026-11-20',
+            'status' => PurchaseOrder::STATUS_SUBMITTED,
+            'total_amount' => 550000,
+        ]);
+        $submittedForApprove->items()->create([
+            'material_id' => $material->id,
+            'qty' => 10,
+            'unit_price' => 55000,
+        ]);
+
+        $this->get("/pembelian/po/{$submittedForApprove->id}")
+            ->assertOk()
+            ->assertSee('Setujui PO')
+            ->assertSee('Tolak PO');
+
+        $this->post("/pembelian/po/{$submittedForApprove->id}/approve", [
+            'decision' => PurchaseOrder::STATUS_APPROVED,
+            'approval_notes' => 'Disetujui sesuai anggaran November.',
+        ])->assertRedirect("/pembelian/po/{$submittedForApprove->id}");
+
+        $submittedForApprove->refresh();
+        $this->assertSame(PurchaseOrder::STATUS_APPROVED, $submittedForApprove->status);
+        $this->assertSame($admin->id, $submittedForApprove->approved_by);
+        $this->assertNotNull($submittedForApprove->approved_at);
+        $this->assertStringContainsString('Disetujui sesuai anggaran November.', (string) $submittedForApprove->notes);
+
+        // Setelah disetujui, PO tidak boleh diubah, dihapus, diajukan ulang, atau diproses ulang
+        $this->get("/pembelian/po/{$submittedForApprove->id}/edit")->assertStatus(409);
+        $this->delete("/pembelian/po/{$submittedForApprove->id}")->assertStatus(409);
+        $this->post("/pembelian/po/{$submittedForApprove->id}/ajukan")->assertStatus(409);
+        $this->post("/pembelian/po/{$submittedForApprove->id}/approve")->assertStatus(409);
+
+        // Skenario penolakan PO oleh Admin
+        $submittedForReject = PurchaseOrder::create([
+            'po_number' => 'PO-REJ-001',
+            'supplier_id' => $supplier->id,
+            'order_date' => '2026-11-20',
+            'status' => PurchaseOrder::STATUS_SUBMITTED,
+            'total_amount' => 1100000,
+            'notes' => 'Pesanan darurat.',
+        ]);
+
+        $this->post("/pembelian/po/{$submittedForReject->id}/approve", [
+            'decision' => PurchaseOrder::STATUS_REJECTED,
+            'approval_notes' => 'Harga satuan melebihi standar.',
+        ])->assertRedirect("/pembelian/po/{$submittedForReject->id}");
+
+        $submittedForReject->refresh();
+        $this->assertSame(PurchaseOrder::STATUS_REJECTED, $submittedForReject->status);
+        $this->assertSame($admin->id, $submittedForReject->approved_by);
+        $this->assertNotNull($submittedForReject->approved_at);
+        $this->assertStringContainsString('Harga satuan melebihi standar.', (string) $submittedForReject->notes);
+        $this->post("/pembelian/po/{$submittedForReject->id}/approve")->assertStatus(409);
+
+        // PO yang sudah memiliki GRN tidak boleh diproses persetujuannya
+        $grnBlockedPo = PurchaseOrder::create([
+            'po_number' => 'PO-GRN-APR-001',
+            'supplier_id' => $supplier->id,
+            'order_date' => '2026-11-20',
+            'status' => PurchaseOrder::STATUS_SUBMITTED,
+            'total_amount' => 275000,
+        ]);
+
+        $warehouse = Warehouse::create([
+            'code' => 'WH-APR-01',
+            'name' => 'Gudang Bahan Baku',
+            'status' => 'active',
+        ]);
+
+        GoodsReceipt::create([
+            'grn_number' => 'GRN-APR-001',
+            'purchase_order_id' => $grnBlockedPo->id,
+            'warehouse_id' => $warehouse->id,
+            'received_date' => '2026-11-20',
+            'status' => 'received',
+        ]);
+
+        $this->post("/pembelian/po/{$grnBlockedPo->id}/approve")->assertStatus(409);
+    }
+
     private function createSupplier(string $code, string $name): Supplier
     {
         return Supplier::create([
