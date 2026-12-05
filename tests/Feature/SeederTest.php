@@ -3,14 +3,27 @@
 namespace Tests\Feature;
 
 use App\Models\Attendance;
+use App\Models\Customer;
 use App\Models\Department;
+use App\Models\EmissionFactor;
 use App\Models\Employee;
+use App\Models\Material;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseOrderItem;
+use App\Models\Supplier;
 use App\Models\User;
+use App\Models\Warehouse;
 use Database\Seeders\AttendanceSeeder;
+use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DepartmentSeeder;
+use Database\Seeders\EmissionFactorSeeder;
 use Database\Seeders\EmployeeSeeder;
+use Database\Seeders\MaterialSeeder;
+use Database\Seeders\PurchaseOrderSeeder;
 use Database\Seeders\RolePermissionSeeder;
+use Database\Seeders\SupplierSeeder;
 use Database\Seeders\UserSeeder;
+use Database\Seeders\WarehouseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -93,5 +106,85 @@ class SeederTest extends TestCase
         $this->assertSame(8, Employee::count());
         $this->assertSame(40, Attendance::count());
         $this->assertSame(0, Employee::whereNotNull('user_id')->count());
+    }
+
+    public function test_procurement_seeders_populate_suppliers_with_origin_location_and_purchase_orders(): void
+    {
+        $this->seed([
+            RolePermissionSeeder::class,
+            UserSeeder::class,
+            EmissionFactorSeeder::class,
+            WarehouseSeeder::class,
+            MaterialSeeder::class,
+            SupplierSeeder::class,
+            PurchaseOrderSeeder::class,
+        ]);
+
+        $this->assertSame(5, Supplier::count());
+        $this->assertSame(4, PurchaseOrder::count());
+        $this->assertSame(6, PurchaseOrderItem::count());
+
+        $cirebonSupplier = Supplier::where('code', 'SUP-CRB-001')->firstOrFail();
+        $this->assertSame('Cirebon, Jawa Barat, Indonesia', $cirebonSupplier->origin_location);
+
+        $approvedPo = PurchaseOrder::where('po_number', 'PO-202611-001')->firstOrFail();
+        $submittedPo = PurchaseOrder::where('po_number', 'PO-202611-002')->firstOrFail();
+        $draftPo = PurchaseOrder::where('po_number', 'PO-202611-003')->firstOrFail();
+        $rejectedPo = PurchaseOrder::where('po_number', 'PO-202611-004')->firstOrFail();
+
+        $this->assertSame(PurchaseOrder::STATUS_APPROVED, $approvedPo->status);
+        $this->assertSame('8100000.00', $approvedPo->total_amount);
+        $this->assertNotNull($approvedPo->approved_by);
+
+        $this->assertSame(PurchaseOrder::STATUS_SUBMITTED, $submittedPo->status);
+        $this->assertSame('5400000.00', $submittedPo->total_amount);
+
+        $this->assertSame(PurchaseOrder::STATUS_DRAFT, $draftPo->status);
+        $this->assertSame('3400000.00', $draftPo->total_amount);
+
+        $this->assertSame(PurchaseOrder::STATUS_REJECTED, $rejectedPo->status);
+        $this->assertSame('3800000.00', $rejectedPo->total_amount);
+
+        $pembelianUser = User::where('email', 'pembelian@ecofab.local')->firstOrFail();
+        $this->actingAs($pembelianUser)
+            ->get('/pembelian/supplier')
+            ->assertOk()
+            ->assertSee('CV Rotan Lestari Cirebon')
+            ->assertSee('Cirebon, Jawa Barat, Indonesia');
+
+        $this->get('/pembelian/po')
+            ->assertOk()
+            ->assertSee('PO-202611-001')
+            ->assertSee('PO-202611-002')
+            ->assertSee('PO-202611-003');
+    }
+
+    public function test_database_seeder_runs_end_to_end_and_is_idempotent(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $this->seed(DatabaseSeeder::class);
+
+        $this->assertSame(6, User::count());
+        $this->assertSame(6, Department::count());
+        $this->assertSame(8, Employee::count());
+        $this->assertSame(40, Attendance::count());
+        $this->assertSame(5, EmissionFactor::count());
+        $this->assertSame(3, Warehouse::count());
+        $this->assertSame(5, Material::count());
+        $this->assertSame(5, Supplier::count());
+        $this->assertSame(4, PurchaseOrder::count());
+        $this->assertSame(6, PurchaseOrderItem::count());
+        $this->assertSame(5, Customer::count());
+    }
+
+    public function test_purchase_order_seeder_skips_gracefully_when_materials_are_absent(): void
+    {
+        $this->seed([
+            SupplierSeeder::class,
+            PurchaseOrderSeeder::class,
+        ]);
+
+        $this->assertSame(5, Supplier::count());
+        $this->assertSame(0, PurchaseOrder::count());
     }
 }
