@@ -338,13 +338,16 @@ class SupplierTest extends TestCase
             'status' => 'active',
         ]);
 
-        Schema::create('purchase_orders', function (Blueprint $table) {
-            $table->id();
-            $table->unsignedBigInteger('supplier_id');
-            $table->string('po_number')->nullable();
-            $table->string('order_date')->nullable();
-            $table->string('status')->nullable();
-        });
+        if (! Schema::hasTable('purchase_orders')) {
+            Schema::create('purchase_orders', function (Blueprint $table) {
+                $table->id();
+                $table->unsignedBigInteger('supplier_id');
+                $table->string('po_number')->nullable();
+                $table->date('order_date')->nullable();
+                $table->string('status')->default('draft');
+                $table->decimal('total_amount', 15, 2)->default(0);
+            });
+        }
 
         DB::table('purchase_orders')->insert([
             'id' => 1,
@@ -352,6 +355,7 @@ class SupplierTest extends TestCase
             'po_number' => 'PO-202611-001',
             'order_date' => '2026-11-16',
             'status' => 'draft',
+            'total_amount' => 0,
         ]);
 
         $this->get("/pembelian/supplier/{$supplier->id}")
