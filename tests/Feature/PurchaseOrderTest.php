@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\GoodsReceipt;
 use App\Models\Material;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Models\Warehouse;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -203,6 +205,267 @@ class PurchaseOrderTest extends TestCase
         $this->assertNotNull($firstPo->approved_at);
         $this->assertSame('Disetujui', $firstPo->status_label);
         $this->assertSame('disetujui', $firstPo->badge_status);
+    }
+
+    public function test_purchase_order_routes_require_authentication_and_pembelian_permissions(): void
+    {
+        $supplier = $this->createSupplier('SUP-AUTH-01', 'CV Rotan Hijau');
+        $material = $this->createMaterial('MAT-AUTH-01', 'Rotan Grade A', 'rotan', 'kg', 35000);
+        $po = PurchaseOrder::create([
+            'po_number' => 'PO-AUTH-001',
+            'supplier_id' => $supplier->id,
+            'order_date' => '2026-11-18',
+            'status' => PurchaseOrder::STATUS_DRAFT,
+        ]);
+
+        $this->get('/pembelian/po')->assertRedirect('/login');
+        $this->get('/pembelian/po/create')->assertRedirect('/login');
+        $this->post('/pembelian/po', [])->assertRedirect('/login');
+
+        $unauthorizedUser = User::factory()->create();
+        $unauthorizedUser->assignRole('penjualan');
+        $this->actingAs($unauthorizedUser)->get('/pembelian/po')->assertForbidden();
+        $this->get('/pembelian/po/create')->assertForbidden();
+        $this->post('/pembelian/po', [])->assertForbidden();
+
+        $viewer = User::factory()->create();
+        $viewer->givePermissionTo('pembelian.view');
+        $this->actingAs($viewer)->get('/pembelian/po')->assertOk();
+        $this->get("/pembelian/po/{$po->id}")->assertOk();
+        $this->get('/pembelian/po/create')->assertForbidden();
+        $this->post('/pembelian/po', [
+            'supplier_id' => $supplier->id,
+            'order_date' => '2026-11-18',
+            'items' => [
+                ['material_id' => $material->id, 'qty' => 5, 'unit_price' => 35000],
+            ],
+        ])->assertForbidden();
+        $this->get("/pembelian/po/{$po->id}/edit")->assertForbidden();
+        $this->put("/pembelian/po/{$po->id}", [
+            'supplier_id' => $supplier->id,
+            'order_date' => '2026-11-18',
+            'items' => [
+                ['material_id' => $material->id, 'qty' => 5, 'unit_price' => 35000],
+            ],
+        ])->assertForbidden();
+        $this->delete("/pembelian/po/{$po->id}")->assertForbidden();
+    }
+
+    public function test_authorized_user_can_create_view_search_filter_update_and_delete_master_detail_po(): void
+    {
+        $pembelianUser = $this->pembelianUser();
+        $this->actingAs($pembelianUser);
+
+        $firstSupplier = $this->createSupplier('SUP-CRUD-01', 'CV Kayu Lestari Jepara');
+        $secondSupplier = $this->createSupplier('SUP-CRUD-02', 'PT Bambu Sirkular Bandung');
+        $wood = $this->createMaterial('MAT-CRUD-01', 'Kayu Jati FSC', 'kayu', 'kg', 50000);
+        $rattan = $this->createMaterial('MAT-CRUD-02', 'Rotan Alam', 'rotan', 'kg', 25000);
+
+        $this->get('/pembelian/po/create')->assertOk()
+            ->assertSee('Buat Purchase Order')
+            ->assertSee('CV Kayu Lestari Jepara')
+            ->assertSee('Kayu Jati FSC');
+
+        $this->post('/pembelian/po', [
+            'po_number' => 'PO-20261118-001',
+            'supplier_id' => $firstSupplier->id,
+            'order_date' => '2026-11-18',
+            'status' => PurchaseOrder::STATUS_APPROVED,
+            'notes' => 'Pengadaan kayu dan rotan batch 1.',
+            'items' => [
+                [
+                    'material_id' => $wood->id,
+                    'qty' => 10.5,
+                    'unit_price' => 50000,
+                ],
+                [
+                    'material_id' => $rattan->id,
+                    'qty' => 4,
+                    'unit_price' => 25000,
+                ],
+            ],
+        ])->assertRedirect();
+
+        $po = PurchaseOrder::where('po_number', 'PO-20261118-001')->firstOrFail();
+
+        $this->assertSame(PurchaseOrder::STATUS_DRAFT, $po->status);
+        $this->assertSame('625000.00', $po->total_amount);
+        $this->assertSame($pembelianUser->id, $po->created_by);
+        $this->assertCount(2, $po->items);
+
+        $this->assertDatabaseHas('purchase_order_items', [
+            'purchase_order_id' => $po->id,
+            'material_id' => $wood->id,
+            'subtotal' => 525000,
+        ]);
+        $this->assertDatabaseHas('purchase_order_items', [
+            'purchase_order_id' => $po->id,
+            'material_id' => $rattan->id,
+            'subtotal' => 100000,
+        ]);
+
+        $this->get("/pembelian/po?cari=PO-20261118-001&supplier_id={$firstSupplier->id}&status=draft")
+            ->assertOk()
+            ->assertSee('PO-20261118-001')
+            ->assertSee('CV Kayu Lestari Jepara')
+            ->assertSee('Rp 625.000');
+
+        $this->get("/pembelian/po/{$po->id}")
+            ->assertOk()
+            ->assertSee('PO-20261118-001')
+            ->assertSee('Kayu Jati FSC')
+            ->assertSee('Rotan Alam')
+            ->assertSee('Rp 525.000')
+            ->assertSee('Rp 100.000')
+            ->assertSee('Rp 625.000');
+
+        $this->get("/pembelian/po/{$po->id}/edit")
+            ->assertOk()
+            ->assertSee('Ubah Purchase Order')
+            ->assertSee('value="PO-20261118-001"', false);
+
+        $this->put("/pembelian/po/{$po->id}", [
+            'po_number' => 'PO-20261118-001',
+            'supplier_id' => $secondSupplier->id,
+            'order_date' => '2026-11-19',
+            'notes' => 'Diubah menjadi pengadaan kayu saja.',
+            'items' => [
+                [
+                    'material_id' => $wood->id,
+                    'qty' => 20,
+                    'unit_price' => 40000,
+                ],
+            ],
+        ])->assertRedirect("/pembelian/po/{$po->id}");
+
+        $po->refresh();
+        $this->assertSame($secondSupplier->id, $po->supplier_id);
+        $this->assertSame('800000.00', $po->total_amount);
+        $this->assertSame(PurchaseOrder::STATUS_DRAFT, $po->status);
+        $this->assertCount(1, $po->items);
+        $this->assertDatabaseMissing('purchase_order_items', [
+            'purchase_order_id' => $po->id,
+            'material_id' => $rattan->id,
+        ]);
+
+        $this->delete("/pembelian/po/{$po->id}")
+            ->assertRedirect('/pembelian/po');
+
+        $this->assertDatabaseMissing('purchase_orders', ['id' => $po->id]);
+        $this->assertDatabaseMissing('purchase_order_items', ['purchase_order_id' => $po->id]);
+    }
+
+    public function test_store_and_update_validate_header_and_detail_item_fields(): void
+    {
+        $this->actingAs($this->pembelianUser());
+
+        $supplier = $this->createSupplier('SUP-VAL-01', 'CV Validasi Supplier');
+        $material = $this->createMaterial('MAT-VAL-01', 'Perekat Ramah Lingkungan', 'perekat', 'liter', 60000);
+
+        PurchaseOrder::create([
+            'po_number' => 'PO-EXISTING-001',
+            'supplier_id' => $supplier->id,
+            'order_date' => '2026-11-18',
+        ]);
+
+        $this->from('/pembelian/po/create')
+            ->post('/pembelian/po', [])
+            ->assertRedirect('/pembelian/po/create')
+            ->assertSessionHasErrors(['supplier_id', 'order_date', 'items']);
+
+        $this->from('/pembelian/po/create')
+            ->post('/pembelian/po', [
+                'po_number' => 'PO-EXISTING-001',
+                'supplier_id' => $supplier->id,
+                'order_date' => '2026-11-18',
+                'items' => [
+                    [
+                        'material_id' => 99999,
+                        'qty' => 0,
+                        'unit_price' => -500,
+                    ],
+                ],
+            ])
+            ->assertRedirect('/pembelian/po/create')
+            ->assertSessionHasErrors([
+                'po_number',
+                'items.0.material_id',
+                'items.0.qty',
+                'items.0.unit_price',
+            ]);
+
+        $this->post('/pembelian/po', [
+            'supplier_id' => $supplier->id,
+            'order_date' => '2026-11-18',
+            'items' => [
+                [
+                    'material_id' => $material->id,
+                    'qty' => 2.5,
+                    'unit_price' => 60000,
+                ],
+            ],
+        ])->assertRedirect();
+
+        $this->assertDatabaseCount('purchase_orders', 2);
+    }
+
+    public function test_non_draft_or_grn_referenced_purchase_order_cannot_be_edited_or_deleted(): void
+    {
+        $this->actingAs($this->pembelianUser());
+
+        $supplier = $this->createSupplier('SUP-LOCK-01', 'PT Kayu Terkunci');
+        $material = $this->createMaterial('MAT-LOCK-01', 'Bambu Petung', 'bambu', 'kg', 20000);
+
+        $submittedPo = PurchaseOrder::create([
+            'po_number' => 'PO-LOCK-001',
+            'supplier_id' => $supplier->id,
+            'order_date' => '2026-11-18',
+            'status' => PurchaseOrder::STATUS_SUBMITTED,
+            'total_amount' => 200000,
+        ]);
+
+        $payload = [
+            'supplier_id' => $supplier->id,
+            'order_date' => '2026-11-18',
+            'items' => [
+                ['material_id' => $material->id, 'qty' => 10, 'unit_price' => 20000],
+            ],
+        ];
+
+        $this->get("/pembelian/po/{$submittedPo->id}/edit")->assertStatus(409);
+        $this->put("/pembelian/po/{$submittedPo->id}", $payload)->assertStatus(409);
+        $this->delete("/pembelian/po/{$submittedPo->id}")->assertStatus(409);
+        $this->assertDatabaseHas('purchase_orders', ['id' => $submittedPo->id]);
+
+        $grnLinkedPo = PurchaseOrder::create([
+            'po_number' => 'PO-GRN-001',
+            'supplier_id' => $supplier->id,
+            'order_date' => '2026-11-18',
+            'status' => PurchaseOrder::STATUS_DRAFT,
+            'total_amount' => 200000,
+        ]);
+
+        $warehouse = Warehouse::create([
+            'code' => 'WH-PO-01',
+            'name' => 'Gudang Bahan Baku Utama',
+            'status' => 'active',
+        ]);
+
+        GoodsReceipt::create([
+            'grn_number' => 'GRN-PO-001',
+            'purchase_order_id' => $grnLinkedPo->id,
+            'warehouse_id' => $warehouse->id,
+            'received_date' => '2026-11-18',
+            'status' => 'received',
+        ]);
+
+        $this->get("/pembelian/po/{$grnLinkedPo->id}")
+            ->assertOk()
+            ->assertSee('GRN-PO-001');
+        $this->get("/pembelian/po/{$grnLinkedPo->id}/edit")->assertStatus(409);
+        $this->put("/pembelian/po/{$grnLinkedPo->id}", $payload)->assertStatus(409);
+        $this->delete("/pembelian/po/{$grnLinkedPo->id}")->assertStatus(409);
+        $this->assertDatabaseHas('purchase_orders', ['id' => $grnLinkedPo->id]);
     }
 
     private function createSupplier(string $code, string $name): Supplier

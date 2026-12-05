@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Pembelian\PurchaseOrderController;
 use App\Http\Controllers\Pembelian\SupplierController;
 use Illuminate\Support\Facades\Route;
 
@@ -28,11 +29,16 @@ Route::middleware(['auth', 'permission:pembelian.view'])->group(function () {
     Route::delete('/supplier/{supplier}', [SupplierController::class, 'destroy'])
         ->middleware('permission:pembelian.delete')->name('pembelian.supplier.destroy');
 
-    Route::get('/po', function () {
-        return view('pembelian.po.index');
-    })->name('pembelian.po.index');
-
-    Route::get('/po/create', function () {
-        return view('pembelian.po.create');
-    })->name('pembelian.po.create');
+    Route::get('/po', [PurchaseOrderController::class, 'index'])->name('pembelian.po.index');
+    Route::get('/po/create', [PurchaseOrderController::class, 'create'])
+        ->middleware('permission:pembelian.create')->name('pembelian.po.create');
+    Route::post('/po', [PurchaseOrderController::class, 'store'])
+        ->middleware('permission:pembelian.create')->name('pembelian.po.store');
+    Route::get('/po/{po}', [PurchaseOrderController::class, 'show'])->name('pembelian.po.show');
+    Route::get('/po/{po}/edit', [PurchaseOrderController::class, 'edit'])
+        ->middleware('permission:pembelian.update')->name('pembelian.po.edit');
+    Route::put('/po/{po}', [PurchaseOrderController::class, 'update'])
+        ->middleware('permission:pembelian.update')->name('pembelian.po.update');
+    Route::delete('/po/{po}', [PurchaseOrderController::class, 'destroy'])
+        ->middleware('permission:pembelian.delete')->name('pembelian.po.destroy');
 });
