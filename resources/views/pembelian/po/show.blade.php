@@ -12,14 +12,93 @@
                 Kembali ke daftar
             </a>
             @can('pembelian.update')
-                @if ($purchaseOrder->isDraft() && ! $purchaseOrder->hasGoodsReceipts())
-                    <a href="{{ route('pembelian.po.edit', $purchaseOrder) }}" class="rounded-lg bg-brand-800 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-900">
+                @if ($purchaseOrder->canBeSubmitted())
+                    <a href="{{ route('pembelian.po.edit', $purchaseOrder) }}" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                         Ubah Purchase Order
                     </a>
+                    <form action="{{ route('pembelian.po.submit', $purchaseOrder) }}" method="POST" class="inline">
+                        @csrf
+                        <button
+                            type="submit"
+                            onclick="return confirm('Ajukan Purchase Order {{ $purchaseOrder->po_number }} untuk persetujuan Admin? Setelah diajukan, PO tidak dapat diubah.')"
+                            class="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800"
+                        >
+                            Ajukan PO
+                        </button>
+                    </form>
+                @endif
+            @endcan
+            @can('po.approve')
+                @if ($purchaseOrder->canBeApproved())
+                    <form action="{{ route('pembelian.po.approve', $purchaseOrder) }}" method="POST" class="inline">
+                        @csrf
+                        <input type="hidden" name="decision" value="approved">
+                        <button
+                            type="submit"
+                            onclick="return confirm('Setujui Purchase Order {{ $purchaseOrder->po_number }}?')"
+                            class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
+                        >
+                            Setujui PO
+                        </button>
+                    </form>
+                    <form action="{{ route('pembelian.po.approve', $purchaseOrder) }}" method="POST" class="inline">
+                        @csrf
+                        <input type="hidden" name="decision" value="rejected">
+                        <button
+                            type="submit"
+                            onclick="return confirm('Tolak Purchase Order {{ $purchaseOrder->po_number }}?')"
+                            class="rounded-lg bg-rose-700 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-800"
+                        >
+                            Tolak PO
+                        </button>
+                    </form>
                 @endif
             @endcan
         </x-slot:actions>
     </x-page-header>
+
+    @can('po.approve')
+        @if ($purchaseOrder->canBeApproved())
+            <x-card title="Keputusan Persetujuan Purchase Order (Admin)" subtitle="Purchase Order ini berstatus Diajukan dan menunggu keputusan persetujuan Anda.">
+                <form action="{{ route('pembelian.po.approve', $purchaseOrder) }}" method="POST" class="space-y-4">
+                    @csrf
+                    <div class="space-y-1.5">
+                        <label for="approval_notes" class="block text-xs font-semibold text-slate-700">Catatan Persetujuan / Alasan Penolakan (Opsional)</label>
+                        <textarea
+                            id="approval_notes"
+                            name="approval_notes"
+                            rows="2"
+                            placeholder="Tambahkan catatan persetujuan atau alasan penolakan (opsional)"
+                            class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 @error('approval_notes') border-rose-500 @enderror"
+                        >{{ old('approval_notes') }}</textarea>
+                        @error('approval_notes')
+                            <p class="text-xs font-medium text-rose-600" role="alert">{{ $message }}</p>
+                        @enderror
+                    </div>
+                    <div class="flex flex-wrap items-center justify-end gap-3">
+                        <button
+                            type="submit"
+                            name="decision"
+                            value="rejected"
+                            onclick="return confirm('Tolak Purchase Order {{ $purchaseOrder->po_number }}?')"
+                            class="rounded-lg border border-rose-300 bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-100"
+                        >
+                            Tolak Purchase Order
+                        </button>
+                        <button
+                            type="submit"
+                            name="decision"
+                            value="approved"
+                            onclick="return confirm('Setujui Purchase Order {{ $purchaseOrder->po_number }}?')"
+                            class="rounded-lg bg-emerald-700 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
+                        >
+                            Setujui Purchase Order
+                        </button>
+                    </div>
+                </form>
+            </x-card>
+        @endif
+    @endcan
 
     <x-card title="Informasi Purchase Order" subtitle="Detail header pengadaan, pemasok bahan baku, dan status persetujuan.">
         <dl class="grid gap-4 sm:grid-cols-3 text-sm">
@@ -57,7 +136,9 @@
                 <dd class="mt-1 text-slate-700">{{ $purchaseOrder->creator?->name ?? '—' }}</dd>
             </div>
             <div>
-                <dt class="text-xs font-semibold uppercase tracking-wider text-slate-400">Disetujui Oleh</dt>
+                <dt class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                    {{ $purchaseOrder->status === \App\Models\PurchaseOrder::STATUS_REJECTED ? 'Ditolak Oleh' : 'Disetujui Oleh' }}
+                </dt>
                 <dd class="mt-1 text-slate-700">
                     @if ($purchaseOrder->approver)
                         {{ $purchaseOrder->approver->name }}
@@ -71,7 +152,7 @@
             </div>
             <div class="sm:col-span-3">
                 <dt class="text-xs font-semibold uppercase tracking-wider text-slate-400">Catatan Pengadaan</dt>
-                <dd class="mt-1 text-slate-700">{{ $purchaseOrder->notes ?: 'Tidak ada catatan tambahan.' }}</dd>
+                <dd class="mt-1 whitespace-pre-line text-slate-700">{{ $purchaseOrder->notes ?: 'Tidak ada catatan tambahan.' }}</dd>
             </div>
         </dl>
     </x-card>

@@ -181,6 +181,101 @@ class PurchaseOrderController extends Controller
             ->with('success', "Purchase Order {$poNumber} berhasil dihapus.");
     }
 
+    public function submit(PurchaseOrder $po): RedirectResponse
+    {
+        if ($po->hasGoodsReceipts()) {
+            abort(409, 'Purchase Order yang sudah memiliki penerimaan barang (GRN) tidak dapat diajukan kembali.');
+        }
+
+        if (! $po->isDraft()) {
+            abort(409, 'Hanya Purchase Order berstatus Draft yang dapat diajukan untuk persetujuan.');
+        }
+
+        if (! $po->items()->exists()) {
+            abort(409, 'Purchase Order harus memiliki minimal satu item bahan baku sebelum diajukan.');
+        }
+
+        DB::transaction(function () use ($po): void {
+            $updated = PurchaseOrder::query()
+                ->whereKey($po->getKey())
+                ->where('status', PurchaseOrder::STATUS_DRAFT)
+                ->update([
+                    'status' => PurchaseOrder::STATUS_SUBMITTED,
+                    'updated_at' => now(),
+                ]);
+
+            abort_unless($updated === 1, 409, 'Status Purchase Order sudah berubah dan tidak dapat diajukan.');
+        });
+
+        return redirect()
+            ->route('pembelian.po.show', $po)
+            ->with('success', "Purchase Order {$po->po_number} berhasil diajukan untuk persetujuan Admin.");
+    }
+
+    public function approve(Request $request, PurchaseOrder $po): RedirectResponse
+    {
+        $validated = $request->validate([
+            'decision' => [
+                'nullable',
+                'string',
+                Rule::in([
+                    PurchaseOrder::STATUS_APPROVED,
+                    PurchaseOrder::STATUS_REJECTED,
+                    'approve',
+                    'reject',
+                ]),
+            ],
+            'approval_notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        if ($po->hasGoodsReceipts()) {
+            abort(409, 'Purchase Order yang sudah memiliki penerimaan barang (GRN) tidak dapat diproses persetujuannya.');
+        }
+
+        if (! $po->isSubmitted()) {
+            abort(409, 'Hanya Purchase Order berstatus Diajukan yang dapat diproses persetujuannya.');
+        }
+
+        $decision = $validated['decision'] ?? PurchaseOrder::STATUS_APPROVED;
+        $targetStatus = in_array($decision, [PurchaseOrder::STATUS_REJECTED, 'reject'], true)
+            ? PurchaseOrder::STATUS_REJECTED
+            : PurchaseOrder::STATUS_APPROVED;
+
+        $approvalNotes = isset($validated['approval_notes']) ? trim((string) $validated['approval_notes']) : '';
+        $updatedNotes = $po->notes;
+        if ($approvalNotes !== '') {
+            $prefix = $targetStatus === PurchaseOrder::STATUS_REJECTED
+                ? '[Alasan Penolakan]: '
+                : '[Catatan Persetujuan]: ';
+            $updatedNotes = filled($po->notes)
+                ? $po->notes . "\n" . $prefix . $approvalNotes
+                : $prefix . $approvalNotes;
+        }
+
+        DB::transaction(function () use ($po, $targetStatus, $updatedNotes): void {
+            $updated = PurchaseOrder::query()
+                ->whereKey($po->getKey())
+                ->where('status', PurchaseOrder::STATUS_SUBMITTED)
+                ->update([
+                    'status' => $targetStatus,
+                    'approved_by' => auth()->id(),
+                    'approved_at' => now(),
+                    'notes' => $updatedNotes,
+                    'updated_at' => now(),
+                ]);
+
+            abort_unless($updated === 1, 409, 'Status Purchase Order sudah berubah dan tidak dapat diproses.');
+        });
+
+        $message = $targetStatus === PurchaseOrder::STATUS_REJECTED
+            ? "Purchase Order {$po->po_number} telah ditolak."
+            : "Purchase Order {$po->po_number} berhasil disetujui.";
+
+        return redirect()
+            ->route('pembelian.po.show', $po)
+            ->with('success', $message);
+    }
+
     /**
      * @param array<int, array<string, mixed>> $items
      */
