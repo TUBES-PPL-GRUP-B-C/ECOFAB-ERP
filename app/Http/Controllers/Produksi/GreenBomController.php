@@ -7,11 +7,11 @@ use App\Models\EmissionFactor;
 use App\Models\GreenBom;
 use App\Models\Machine;
 use App\Models\Product;
+use App\Models\WorkOrder;
 use App\Services\CarbonCalculatorService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -268,8 +268,11 @@ class GreenBomController extends Controller
 
     public function destroy(GreenBom $bom): RedirectResponse
     {
-        if (Schema::hasTable('work_orders') && DB::table('work_orders')->where('green_bom_id', $bom->id)->exists()) {
-            abort(409, 'Green BoM yang sudah digunakan oleh Work Order tidak dapat dihapus.');
+        // Kolom rujukan di tabel work_orders bernama bom_id (tanpa FK).
+        if (WorkOrder::where('bom_id', $bom->id)->exists()) {
+            return redirect()
+                ->route('produksi.bom.index')
+                ->with('error', "Green BoM versi {$bom->version} sudah digunakan oleh Work Order sehingga tidak dapat dihapus.");
         }
 
         $bom->delete();
