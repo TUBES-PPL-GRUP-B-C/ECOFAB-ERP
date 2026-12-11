@@ -36,6 +36,14 @@ class StockMovementController extends Controller
             });
         }
 
+        if ($tanggalDari = $request->input('tanggal_dari')) {
+            $query->whereDate('movement_date', '>=', $tanggalDari);
+        }
+
+        if ($tanggalSampai = $request->input('tanggal_sampai')) {
+            $query->whereDate('movement_date', '<=', $tanggalSampai);
+        }
+
         $movements = $query->latest('movement_date')->paginate(15)->withQueryString();
         $materials = Material::select('id', 'sku', 'name')->get();
         $warehouses = Warehouse::select('id', 'name')->get();

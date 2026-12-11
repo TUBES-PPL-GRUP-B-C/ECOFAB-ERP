@@ -262,4 +262,46 @@ class GudangTest extends TestCase
             ->assertSessionHas('error');
         $this->assertEquals(0.0, (float) MaterialStock::where('material_id', $material->id)->where('warehouse_id', $wh->id)->value('qty'));
     }
+
+    public function test_stock_movement_date_range_filter_and_delete_guards(): void
+    {
+        $wh = Warehouse::create(['code' => 'WH-DEL', 'name' => 'Gudang Hapus', 'status' => 'active']);
+        $whKosong = Warehouse::create(['code' => 'WH-EMP', 'name' => 'Gudang Kosong', 'status' => 'active']);
+        $material = Material::create([
+            'sku'       => 'MAT-DEL-01',
+            'name'      => 'Material Aktif',
+            'category'  => 'Kayu',
+            'unit'      => 'kg',
+            'min_stock' => 5.00,
+            'unit_cost' => 10000.00,
+        ]);
+
+        app(StockService::class)->addStock($material->id, $wh->id, 15.00, 'INITIAL');
+
+        // Filter rentang tanggal mutasi
+        $today = date('Y-m-d');
+        $this->actingAs($this->gudangUser)
+            ->get(route('gudang.mutasi.index', ['tanggal_dari' => $today, 'tanggal_sampai' => $today]))
+            ->assertOk()
+            ->assertSee('Material Aktif');
+
+        $this->actingAs($this->gudangUser)
+            ->get(route('gudang.mutasi.index', ['tanggal_dari' => '2099-01-01', 'tanggal_sampai' => '2099-01-31']))
+            ->assertOk()
+            ->assertSee('Belum ada riwayat mutasi');
+
+        // Gudang dan material yang masih punya stok tidak boleh dihapus
+        $this->actingAs($this->gudangUser)->delete(route('gudang.gudang.destroy', $wh->id))
+            ->assertSessionHas('error');
+        $this->assertDatabaseHas('warehouses', ['id' => $wh->id]);
+
+        $this->actingAs($this->gudangUser)->delete(route('gudang.material.destroy', $material->id))
+            ->assertSessionHas('error');
+        $this->assertDatabaseHas('materials', ['id' => $material->id]);
+
+        // Gudang kosong boleh dihapus
+        $this->actingAs($this->gudangUser)->delete(route('gudang.gudang.destroy', $whKosong->id))
+            ->assertRedirect(route('gudang.gudang.index'));
+        $this->assertDatabaseMissing('warehouses', ['id' => $whKosong->id]);
+    }
 }
