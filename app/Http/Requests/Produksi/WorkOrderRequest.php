@@ -28,14 +28,14 @@ class WorkOrderRequest extends FormRequest
                 Rule::when($this->filled('start_date'), ['after_or_equal:start_date']),
             ],
             'notes' => ['nullable', 'string', 'max:5000'],
-            // These fields belong to authenticated ownership, lifecycle or future integrations.
+            'bom_id' => ['nullable', 'integer', 'exists:green_boms,id'],
+            // These fields belong to authenticated ownership or lifecycle transitions.
             'status' => ['prohibited'],
             'created_by' => ['prohibited'],
             'actual_quantity' => ['prohibited'],
             'actual_emission' => ['prohibited'],
             'completed_at' => ['prohibited'],
             'product_id' => ['prohibited'],
-            'bom_id' => ['prohibited'],
         ];
     }
 
@@ -48,6 +48,7 @@ class WorkOrderRequest extends FormRequest
             'start_date' => 'tanggal mulai',
             'due_date' => 'tenggat produksi',
             'notes' => 'catatan',
+            'bom_id' => 'resep Green BoM',
         ];
     }
 }

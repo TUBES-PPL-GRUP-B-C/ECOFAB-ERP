@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Produksi;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Produksi\FinishWorkOrderRequest;
 use App\Http\Requests\Produksi\WorkOrderRequest;
+use App\Models\GreenBom;
 use App\Models\WorkOrder;
 use App\Services\WorkOrderService;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -54,6 +55,7 @@ class WorkOrderController extends Controller
         return view('produksi.wo.create', [
             'workOrder' => new WorkOrder(),
             'statuses' => WorkOrder::STATUSES,
+            'boms' => GreenBom::with('product')->latest('id')->get(),
         ]);
     }
 
@@ -61,7 +63,7 @@ class WorkOrderController extends Controller
     {
         try {
             $workOrder = $this->service->create($request->safe()->only([
-                'wo_number', 'product_name', 'target_quantity', 'start_date', 'due_date', 'notes',
+                'wo_number', 'product_name', 'bom_id', 'target_quantity', 'start_date', 'due_date', 'notes',
             ]), $request->user());
         } catch (UniqueConstraintViolationException $exception) {
             // A concurrent request may have claimed the number after validation.
@@ -75,7 +77,7 @@ class WorkOrderController extends Controller
     public function show(WorkOrder $workOrder): View
     {
         return view('produksi.wo.show', [
-            'workOrder' => $workOrder->load('creator')->loadCount(['materials', 'wasteRecords']),
+            'workOrder' => $workOrder->load(['creator', 'bom.product', 'bom.materials'])->loadCount(['materials', 'wasteRecords']),
             'statuses' => WorkOrder::STATUSES,
         ]);
     }
@@ -87,6 +89,7 @@ class WorkOrderController extends Controller
         return view('produksi.wo.edit', [
             'workOrder' => $workOrder,
             'statuses' => WorkOrder::STATUSES,
+            'boms' => GreenBom::with('product')->latest('id')->get(),
         ]);
     }
 
@@ -94,7 +97,7 @@ class WorkOrderController extends Controller
     {
         try {
             $this->service->update($workOrder, $request->safe()->only([
-                'wo_number', 'product_name', 'target_quantity', 'start_date', 'due_date', 'notes',
+                'wo_number', 'product_name', 'bom_id', 'target_quantity', 'start_date', 'due_date', 'notes',
             ]));
         } catch (UniqueConstraintViolationException $exception) {
             throw ValidationException::withMessages(['wo_number' => 'Nomor Work Order sudah digunakan.']);
