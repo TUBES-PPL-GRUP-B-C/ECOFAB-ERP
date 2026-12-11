@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Contracts\WorkOrderReadinessChecker;
+use App\Models\GreenBom;
 use App\Models\User;
 use App\Models\WorkOrder;
 use Illuminate\Support\Facades\DB;
@@ -18,6 +19,13 @@ class WorkOrderService
 
     public function create(array $data, User $creator): WorkOrder
     {
+        if (! empty($data['bom_id'])) {
+            $bom = GreenBom::find($data['bom_id']);
+            if ($bom) {
+                $data['product_id'] = $bom->product_id;
+            }
+        }
+
         return WorkOrder::create([
             ...$data,
             'status' => 'draft',
@@ -30,6 +38,13 @@ class WorkOrderService
         return DB::transaction(function () use ($workOrder, $data) {
             $locked = WorkOrder::query()->lockForUpdate()->findOrFail($workOrder->id);
             abort_unless($locked->isDraft(), 409, 'Hanya Work Order berstatus Draft yang dapat diubah.');
+
+            if (! empty($data['bom_id'])) {
+                $bom = GreenBom::find($data['bom_id']);
+                $data['product_id'] = $bom?->product_id;
+            } elseif (array_key_exists('bom_id', $data) && $data['bom_id'] === null) {
+                $data['product_id'] = null;
+            }
 
             $locked->update($data);
 
