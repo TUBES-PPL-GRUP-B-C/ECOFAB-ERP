@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Machine extends Model
 {
@@ -29,6 +30,11 @@ class Machine extends Model
     public function emissionFactor(): BelongsTo
     {
         return $this->belongsTo(EmissionFactor::class);
+    }
+
+    public function greenBomMachines(): HasMany
+    {
+        return $this->hasMany(GreenBomMachine::class);
     }
 
     /**
