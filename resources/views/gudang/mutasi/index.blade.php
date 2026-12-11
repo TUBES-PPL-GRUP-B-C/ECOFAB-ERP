@@ -60,11 +60,29 @@
                     @endforeach
                 </select>
             </div>
+            <div class="sm:w-36">
+                <input
+                    type="date"
+                    name="tanggal_dari"
+                    value="{{ request('tanggal_dari') }}"
+                    title="Dari Tanggal"
+                    class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20"
+                >
+            </div>
+            <div class="sm:w-36">
+                <input
+                    type="date"
+                    name="tanggal_sampai"
+                    value="{{ request('tanggal_sampai') }}"
+                    title="Sampai Tanggal"
+                    class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20"
+                >
+            </div>
             <div class="flex items-center gap-2">
                 <button type="submit" class="rounded-lg bg-brand-800 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-900">
                     Filter
                 </button>
-                @if (request()->filled('cari') || request()->filled('type') || request()->filled('warehouse_id') || request()->filled('material_id'))
+                @if (request()->filled('cari') || request()->filled('type') || request()->filled('warehouse_id') || request()->filled('material_id') || request()->filled('tanggal_dari') || request()->filled('tanggal_sampai'))
                     <a href="{{ route('gudang.mutasi.index') }}" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
                         Reset
                     </a>

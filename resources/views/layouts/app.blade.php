@@ -29,7 +29,7 @@
             class="fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-slate-200/80 flex flex-col transition-transform duration-300 transform -translate-x-full lg:translate-x-0"
         >
             <!-- Logo EcoFab -->
-            <div class="h-16 flex items-center px-6 border-b border-slate-100 bg-white">
+            <div class="h-16 shrink-0 flex items-center px-6 border-b border-slate-100 bg-white">
                 <a href="{{ route('dashboard') }}" class="flex items-center space-x-2.5 group">
                     <div class="w-9 h-9 rounded-xl bg-brand-900 flex items-center justify-center text-white shadow-xs group-hover:bg-brand-950 transition-colors">
                         <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -44,7 +44,7 @@
             </div>
 
             <!-- Navigasi Menu Dikelompokkan -->
-            <nav class="flex-1 px-3 py-4 space-y-6 overflow-y-auto scrollbar-thin">
+            <nav id="sidebar-nav" class="flex-1 px-3 py-4 space-y-6 overflow-y-auto scrollbar-thin">
                 @foreach(config('menu.groups', []) as $group)
                     @php
                         // Filter item menu berdasarkan permission
@@ -67,6 +67,7 @@
                                     <li>
                                         <a 
                                             href="{{ $routeUrl }}" 
+                                            @if($isActive) data-sidebar-active="true" @endif
                                             class="flex items-center px-3 py-2 text-xs font-medium rounded-lg transition-colors group {{ $isActive ? 'bg-emerald-50 text-brand-900 font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50' }}"
                                         >
                                             <span class="mr-3 {{ $isActive ? 'text-brand-800' : 'text-slate-400 group-hover:text-slate-600' }}">
@@ -86,7 +87,7 @@
             </nav>
 
             <!-- Status Pengguna di Bawah Sidebar -->
-            <div class="p-3 border-t border-slate-100 bg-slate-50/50">
+            <div class="p-3 shrink-0 border-t border-slate-100 bg-slate-50/50">
                 <div class="flex items-center space-x-3 px-2 py-1.5">
                     <div class="w-8 h-8 rounded-full bg-brand-800 text-white flex items-center justify-center font-bold text-xs shrink-0">
                         {{ strtoupper(substr(auth()->user()->name ?? 'U', 0, 1)) }}
@@ -106,6 +107,87 @@
                 </div>
             </div>
         </aside>
+
+        <script>
+            (function () {
+                var nav = document.getElementById('sidebar-nav');
+                if (!nav) return;
+
+                var storageKey = 'ecofab_sidebar_scroll';
+                var userInteracted = false;
+                var isRestoring = false;
+
+                function readSavedScroll() {
+                    try {
+                        var raw = sessionStorage.getItem(storageKey);
+                        if (raw === null) return null;
+                        var parsed = parseInt(raw, 10);
+                        return Number.isNaN(parsed) ? null : parsed;
+                    } catch (e) {
+                        return null;
+                    }
+                }
+
+                function saveScroll() {
+                    try {
+                        sessionStorage.setItem(storageKey, String(nav.scrollTop));
+                    } catch (e) {}
+                }
+
+                function ensureActiveVisible() {
+                    var active = nav.querySelector('[data-sidebar-active="true"]');
+                    if (!active) return;
+
+                    var navRect = nav.getBoundingClientRect();
+                    var activeRect = active.getBoundingClientRect();
+                    if (navRect.height === 0) return;
+
+                    if (activeRect.top < navRect.top || activeRect.bottom > navRect.bottom) {
+                        isRestoring = true;
+                        active.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+                        isRestoring = false;
+                        saveScroll();
+                    }
+                }
+
+                function restoreScroll(checkActive) {
+                    if (userInteracted) return;
+                    var saved = readSavedScroll();
+                    isRestoring = true;
+                    if (saved !== null) {
+                        nav.scrollTop = saved;
+                    }
+                    isRestoring = false;
+
+                    if (checkActive) {
+                        ensureActiveVisible();
+                    }
+                }
+
+                restoreScroll(false);
+
+                document.addEventListener('DOMContentLoaded', function () {
+                    restoreScroll(true);
+                });
+
+                window.addEventListener('load', function () {
+                    restoreScroll(true);
+                });
+
+                nav.addEventListener('scroll', function () {
+                    if (isRestoring) return;
+                    userInteracted = true;
+                    saveScroll();
+                }, { passive: true });
+
+                nav.addEventListener('click', function (event) {
+                    if (event.target.closest('a[href]')) {
+                        userInteracted = true;
+                        saveScroll();
+                    }
+                });
+            })();
+        </script>
 
         <!-- Main Content Wrapper (Kanan Sidebar) -->
         <div class="flex-1 flex flex-col min-w-0 lg:pl-64">
