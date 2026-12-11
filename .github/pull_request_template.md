@@ -29,6 +29,6 @@ Langkah-langkah bagi reviewer untuk memverifikasi fitur secara manual di lokal:
 - [ ] Kode telah mengikuti standar **PSR-12** (`composer lint` lulus tanpa galat).
 - [ ] Telah membuat dan menjalankan pengujian otomatis (`php artisan test` lulus 100%).
 - [ ] Seluruh teks antarmuka dan pesan validasi berbahasa Indonesia yang konsisten.
-- [ ] Format angka, nominal Rupiah, dan tanggal menggunakan helper `format_angka()`, `format_rupiah()`, `format_tanggal()`.
-- [ ] Tidak ada konflik penggabungan (*merge conflicts*) dengan branch target (`develop`).
+- [ ] Format angka, nominal Rupiah, emisi karbon, dan tanggal menggunakan helper `format_angka()`, `format_rupiah()`, `format_emisi()`, `format_tanggal()`.
+- [ ] Tidak ada konflik penggabungan (*merge conflicts*) dengan branch target (`main` / `develop`).
 - [ ] Tidak menyertakan kredensial nyata atau file `.env` ke dalam commit.
