@@ -43,6 +43,18 @@
                 <dt class="text-xs font-semibold uppercase tracking-wider text-slate-400">Dibuat Oleh</dt>
                 <dd class="mt-1 break-words text-slate-700">{{ $workOrder->creator?->name ?? 'Tidak tersedia' }}</dd>
             </div>
+            <div>
+                <dt class="text-xs font-semibold uppercase tracking-wider text-slate-400">Resep Green BoM</dt>
+                <dd class="mt-1 break-words text-slate-700">
+                    @if ($workOrder->bom)
+                        <a href="{{ route('produksi.bom.show', $workOrder->bom) }}" class="font-semibold text-brand-800 hover:underline">
+                            {{ $workOrder->bom->product?->name ?? 'Produk' }} ({{ $workOrder->bom->version }})
+                        </a>
+                    @else
+                        <span class="text-slate-400">Belum terhubung</span>
+                    @endif
+                </dd>
+            </div>
             @if ($workOrder->actual_quantity !== null)
                 <div>
                     <dt class="text-xs font-semibold uppercase tracking-wider text-slate-400">Kuantitas Aktual</dt>
@@ -116,14 +128,29 @@
     @endif
 
     @if ($workOrder->isDraft())
-        <x-card title="Kesiapan Produksi" subtitle="Work Order hanya dapat dimulai setelah resep BoM dan ketersediaan stok bahan terverifikasi.">
+        <x-card title="Kesiapan Produksi" subtitle="Work Order hanya dapat dimulai setelah resep Green BoM dan ketersediaan stok bahan baku di gudang terverifikasi.">
             <div class="space-y-4">
-                <div class="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="status">
-                    <p class="font-semibold">Work Order belum siap dimulai.</p>
-                    <p class="mt-1">Integrasi resep BoM dan verifikasi stok bahan belum tersedia. Nama produk saat ini dicatat secara manual untuk perencanaan Draft. Proses mulai produksi masih diblokir sampai dependensi tersebut tersedia.</p>
-                </div>
+                @error('readiness')
+                    <div class="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800" role="alert">
+                        <p class="font-semibold">Verifikasi Kesiapan Gagal</p>
+                        <p class="mt-1">{{ $message }}</p>
+                    </div>
+                @enderror
+
+                @if ($workOrder->bom)
+                    <div class="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900" role="status">
+                        <p class="font-semibold">Terhubung ke Green BoM: {{ $workOrder->bom->product?->name ?? 'Produk' }} ({{ $workOrder->bom->version }})</p>
+                        <p class="mt-1">Klik tombol di bawah untuk memverifikasi ketersediaan stok seluruh bahan baku sesuai target kuantitas produksi dan memulai Work Order.</p>
+                    </div>
+                @else
+                    <div class="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="status">
+                        <p class="font-semibold">Work Order belum terhubung ke resep Green BoM.</p>
+                        <p class="mt-1">Silakan ubah Draft Work Order untuk memilih resep Green BoM terlebih dahulu sebelum memulai produksi.</p>
+                    </div>
+                @endif
+
                 @can('wo.start')
-                    <form action="{{ route('produksi.wo.start', $workOrder) }}" method="POST" onsubmit="return confirm('Periksa kesiapan dan mulai Work Order ini? Produksi hanya dapat dimulai jika BoM dan stok bahan terverifikasi.');">
+                    <form action="{{ route('produksi.wo.start', $workOrder) }}" method="POST" onsubmit="return confirm('Periksa kesiapan Green BoM dan stok bahan lalu mulai Work Order ini?');">
                         @csrf
                         <button type="submit" class="rounded-lg bg-brand-800 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-900">Periksa dan Mulai Produksi</button>
                     </form>
