@@ -21,6 +21,20 @@
         </x-slot:actions>
     </x-page-header>
 
+    @php
+        $materialsWithoutFactor = $bom->materials->whereNull('emission_factor_id')->count();
+        $machinesWithoutFactor = $bom->machines->filter(fn ($line) => ! $line->machine?->emissionFactor)->count();
+    @endphp
+    @if($materialsWithoutFactor > 0 || $machinesWithoutFactor > 0)
+        <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800" role="status">
+            Hasil emisi belum lengkap:
+            @if($materialsWithoutFactor > 0) {{ $materialsWithoutFactor }} bahan @endif
+            @if($materialsWithoutFactor > 0 && $machinesWithoutFactor > 0) dan @endif
+            @if($machinesWithoutFactor > 0) {{ $machinesWithoutFactor }} mesin @endif
+            belum memiliki faktor emisi sehingga dihitung 0 kg CO₂e.
+        </div>
+    @endif
+
     @if($isLocked)
         <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800" role="status">
             Resep ini sudah dipakai Work Order yang berjalan atau selesai, sehingga dikunci agar data produksi tetap konsisten. Gunakan <span class="font-semibold">Buat Versi Baru</span> untuk mengubah resep.

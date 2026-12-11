@@ -7,6 +7,7 @@ use App\Models\GreenBom;
 use App\Models\Machine;
 use App\Models\WorkOrder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class GreenBomService
 {
@@ -81,8 +82,30 @@ class GreenBomService
         return WorkOrder::where('bom_id', $bom->id)->exists();
     }
 
+    /**
+     * Hitung ulang resep dengan faktor emisi dan daya mesin terbaru, termasuk
+     * subtotal setiap baris (bukan hanya total header).
+     */
+    public function recalculate(GreenBom $bom): GreenBom
+    {
+        $bom->loadMissing(['materials', 'machines']);
+
+        return DB::transaction(fn () => $this->syncLines(
+            $bom,
+            $bom->materials->map(fn ($line) => $line->only(['material_name', 'emission_factor_id', 'quantity', 'unit', 'unit_cost']))->all(),
+            $bom->machines->map(fn ($line) => $line->only(['machine_id', 'hours', 'rate_per_hour']))->all(),
+        ));
+    }
+
+    /**
+     * Ubah input form menjadi angka kalkulator, hitung lewat CarbonCalculatorService,
+     * lalu simpan ulang baris detail dan total header.
+     */
     private function syncLines(GreenBom $bom, array $materials, array $machines): GreenBom
     {
+        $materials = array_values($materials);
+        $machines = array_values($machines);
+
         $factorValues = EmissionFactor::whereIn('id', array_filter(array_column($materials, 'emission_factor_id')))
             ->pluck('value_kg_co2e', 'id');
         $machineModels = Machine::with('emissionFactor')
@@ -90,47 +113,50 @@ class GreenBomService
             ->get()
             ->keyBy('id');
 
-        $materialRows = [];
-        $calcMaterials = [];
-        foreach ($materials as $material) {
-            $factorId = $material['emission_factor_id'] ?? null;
-            $quantity = (float) $material['quantity'];
-            $factor = $factorId ? (float) ($factorValues[$factorId] ?? 0) : 0.0;
-            $unitCost = (float) ($material['unit_cost'] ?? 0);
+        $calcMaterials = array_map(fn (array $material) => [
+            'quantity' => (float) $material['quantity'],
+            'factor' => (float) ($factorValues[$material['emission_factor_id'] ?? null] ?? 0),
+            'cost' => (float) ($material['unit_cost'] ?? 0),
+        ], $materials);
 
-            $calcMaterials[] = ['quantity' => $quantity, 'factor' => $factor, 'cost' => $unitCost];
+        $calcMachines = array_map(function (array $line) use ($machineModels) {
+            $machine = $machineModels[$line['machine_id']];
+
+            return [
+                'hours' => (float) $line['hours'],
+                'power_kw' => (float) $machine->power_kw,
+                'factor' => (float) ($machine->emissionFactor?->value_kg_co2e ?? 0),
+                'cost' => (float) ($line['rate_per_hour'] ?? 0),
+            ];
+        }, $machines);
+
+        $result = $this->calculator->calculateBom($calcMaterials, $calcMachines, (float) $bom->output_qty);
+        $this->assertFitsStorage($result);
+
+        $materialRows = [];
+        foreach ($materials as $i => $material) {
             $materialRows[] = [
                 'material_name' => $material['material_name'],
-                'emission_factor_id' => $factorId ?: null,
-                'quantity' => $quantity,
+                'emission_factor_id' => ($material['emission_factor_id'] ?? null) ?: null,
+                'quantity' => $calcMaterials[$i]['quantity'],
                 'unit' => trim($material['unit']),
-                'unit_cost' => $unitCost,
-                'subtotal_emission' => round($quantity * $factor, 4),
-                'subtotal_cost' => round($quantity * $unitCost, 2),
+                'unit_cost' => $calcMaterials[$i]['cost'],
+                'subtotal_emission' => $result['materials'][$i]['emission'],
+                'subtotal_cost' => $result['materials'][$i]['cost'],
             ];
         }
 
         $machineRows = [];
-        $calcMachines = [];
-        foreach ($machines as $line) {
-            $machine = $machineModels[$line['machine_id']];
-            $hours = (float) $line['hours'];
-            $powerKw = (float) $machine->power_kw;
-            $factor = (float) ($machine->emissionFactor?->value_kg_co2e ?? 0);
-            $rate = (float) ($line['rate_per_hour'] ?? 0);
-
-            $calcMachines[] = ['hours' => $hours, 'power_kwh' => $powerKw, 'factor' => $factor, 'cost' => $rate];
+        foreach ($machines as $i => $line) {
             $machineRows[] = [
-                'machine_id' => $machine->id,
-                'hours' => $hours,
-                'power_kw' => $powerKw,
-                'rate_per_hour' => $rate,
-                'subtotal_emission' => round($hours * $powerKw * $factor, 4),
-                'subtotal_cost' => round($hours * $rate, 2),
+                'machine_id' => $line['machine_id'],
+                'hours' => $calcMachines[$i]['hours'],
+                'power_kw' => $calcMachines[$i]['power_kw'],
+                'rate_per_hour' => $calcMachines[$i]['cost'],
+                'subtotal_emission' => $result['machines'][$i]['emission'],
+                'subtotal_cost' => $result['machines'][$i]['cost'],
             ];
         }
-
-        $result = $this->calculator->calculateBomEmissions($calcMaterials, $calcMachines, (float) $bom->output_qty);
 
         $bom->materials()->delete();
         $bom->materials()->createMany($materialRows);
@@ -142,5 +168,24 @@ class GreenBomService
         ]);
 
         return $bom->fresh(['materials', 'machines']);
+    }
+
+    /**
+     * Validasi hasil: kolom total emisi DECIMAL(15,4) dan biaya DECIMAL(15,2).
+     * Hasil yang melampauinya ditolak dengan pesan, bukan error database.
+     */
+    private function assertFitsStorage(array $result): void
+    {
+        if ($result['total_emission'] >= 1e11) {
+            throw ValidationException::withMessages([
+                'materials' => 'Total emisi hasil kalkulasi terlalu besar untuk disimpan. Periksa kembali jumlah bahan, jam mesin, dan faktor emisi.',
+            ]);
+        }
+
+        if ($result['total_cost'] >= 1e13) {
+            throw ValidationException::withMessages([
+                'materials' => 'Total biaya hasil kalkulasi terlalu besar untuk disimpan. Periksa kembali biaya bahan dan tarif mesin.',
+            ]);
+        }
     }
 }
