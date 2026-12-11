@@ -16,12 +16,23 @@ class UserController extends Controller
     /**
      * Tampilkan daftar seluruh pengguna dan peran mereka.
      */
-    public function index(): View
+    public function index(Request $request): View
     {
-        $users = User::with('roles')->latest()->paginate(10)->withQueryString();
-        $roles = Role::all();
+        $search = is_scalar($request->input('cari')) ? trim((string) $request->input('cari')) : '';
+        $roleFilter = is_scalar($request->input('role')) ? trim((string) $request->input('role')) : '';
 
-        return view('admin.users.index', compact('users', 'roles'));
+        $users = User::with('roles')
+            ->search($search, ['name', 'email'])
+            ->when($roleFilter !== '', function ($query) use ($roleFilter) {
+                $query->whereHas('roles', fn ($roleQuery) => $roleQuery->where('name', $roleFilter));
+            })
+            ->latest()
+            ->paginate(10)
+            ->withQueryString();
+
+        $roles = Role::orderBy('name')->get();
+
+        return view('admin.users.index', compact('users', 'roles', 'search', 'roleFilter'));
     }
 
     /**
