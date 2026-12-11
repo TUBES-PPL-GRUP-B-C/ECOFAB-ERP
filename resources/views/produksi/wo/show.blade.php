@@ -29,15 +29,15 @@
             </div>
             <div>
                 <dt class="text-xs font-semibold uppercase tracking-wider text-slate-400">Target Kuantitas</dt>
-                <dd class="mt-1 font-semibold text-slate-900">{{ number_format((float) $workOrder->target_quantity, 2, ',', '.') }}</dd>
+                <dd class="mt-1 font-semibold text-slate-900">{{ format_angka($workOrder->target_quantity, 2) }}</dd>
             </div>
             <div>
                 <dt class="text-xs font-semibold uppercase tracking-wider text-slate-400">Tanggal Mulai</dt>
-                <dd class="mt-1 text-slate-700">{{ $workOrder->start_date?->format('d/m/Y') ?? 'Belum diatur' }}</dd>
+                <dd class="mt-1 text-slate-700">{{ $workOrder->start_date ? format_tanggal($workOrder->start_date, 'd/m/Y') : 'Belum diatur' }}</dd>
             </div>
             <div>
                 <dt class="text-xs font-semibold uppercase tracking-wider text-slate-400">Tanggal Tenggat</dt>
-                <dd class="mt-1 text-slate-700">{{ $workOrder->due_date?->format('d/m/Y') ?? 'Belum diatur' }}</dd>
+                <dd class="mt-1 text-slate-700">{{ $workOrder->due_date ? format_tanggal($workOrder->due_date, 'd/m/Y') : 'Belum diatur' }}</dd>
             </div>
             <div>
                 <dt class="text-xs font-semibold uppercase tracking-wider text-slate-400">Dibuat Oleh</dt>
@@ -46,13 +46,13 @@
             @if ($workOrder->actual_quantity !== null)
                 <div>
                     <dt class="text-xs font-semibold uppercase tracking-wider text-slate-400">Kuantitas Aktual</dt>
-                    <dd class="mt-1 text-slate-700">{{ number_format((float) $workOrder->actual_quantity, 2, ',', '.') }}</dd>
+                    <dd class="mt-1 text-slate-700">{{ format_angka($workOrder->actual_quantity, 2) }}</dd>
                 </div>
             @endif
             @if ($workOrder->completed_at !== null)
                 <div>
                     <dt class="text-xs font-semibold uppercase tracking-wider text-slate-400">Waktu Selesai</dt>
-                    <dd class="mt-1 text-slate-700">{{ $workOrder->completed_at->format('d/m/Y H:i') }}</dd>
+                    <dd class="mt-1 text-slate-700">{{ format_tanggal($workOrder->completed_at, 'd/m/Y H:i') }}</dd>
                 </div>
             @endif
             <div class="sm:col-span-2 lg:col-span-3">
