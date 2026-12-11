@@ -45,6 +45,7 @@
                     name="power_unit"
                     label="Satuan Daya"
                     :required="true"
+                    help="Satuan yang didukung kalkulasi emisi: kW."
                     :value="'kW'"
                     placeholder="kW"
                 />

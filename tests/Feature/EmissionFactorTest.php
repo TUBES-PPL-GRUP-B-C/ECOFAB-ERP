@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\EmissionFactor;
+use App\Models\GreenBom;
+use App\Models\Machine;
+use App\Models\Product;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -131,5 +134,117 @@ class EmissionFactorTest extends TestCase
 
         $this->actingAs($user)->get('/green/faktor-emisi')->assertForbidden();
         $this->actingAs($user)->post('/green/faktor-emisi', [])->assertForbidden();
+    }
+
+    public function test_electricity_factor_must_use_per_kwh_unit(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->post('/green/faktor-emisi', [
+            'name' => 'Listrik salah satuan',
+            'type' => 'electricity',
+            'unit' => 'kg CO2e/kg',
+            'value_kg_co2e' => 0.87,
+        ])->assertSessionHasErrors('unit');
+
+        $this->assertDatabaseMissing('emission_factors', ['name' => 'Listrik salah satuan']);
+
+        $this->actingAs($admin)->post('/green/faktor-emisi', [
+            'name' => 'Listrik benar',
+            'type' => 'electricity',
+            'unit' => 'kg CO2e/kWh',
+            'value_kg_co2e' => 0.87,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('emission_factors', ['name' => 'Listrik benar']);
+    }
+
+    public function test_material_factor_is_not_forced_to_kwh_unit(): void
+    {
+        $this->actingAs($this->admin())->post('/green/faktor-emisi', [
+            'name' => 'Kapas',
+            'type' => 'material',
+            'unit' => 'kg CO2e/kg',
+            'value_kg_co2e' => 1.25,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('emission_factors', ['name' => 'Kapas']);
+    }
+
+    public function test_invalid_input_is_rejected(): void
+    {
+        $this->actingAs($this->admin())->post('/green/faktor-emisi', [
+            'name' => '',
+            'type' => 'unknown',
+            'unit' => '',
+            'value_kg_co2e' => -1,
+            'year' => 1800,
+        ])->assertSessionHasErrors(['name', 'type', 'unit', 'value_kg_co2e', 'year']);
+
+        $this->assertDatabaseCount('emission_factors', 0);
+    }
+
+    public function test_factor_used_by_machine_cannot_be_deleted(): void
+    {
+        $factor = $this->electricityFactor();
+        Machine::create([
+            'code' => 'MSN-EF',
+            'name' => 'Mesin uji',
+            'power_kw' => 2,
+            'power_unit' => 'kW',
+            'emission_factor_id' => $factor->id,
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($this->admin())
+            ->delete("/green/faktor-emisi/{$factor->id}")
+            ->assertRedirect('/green/faktor-emisi')
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseHas('emission_factors', ['id' => $factor->id]);
+        $this->assertDatabaseHas('machines', ['code' => 'MSN-EF', 'emission_factor_id' => $factor->id]);
+    }
+
+    public function test_factor_used_by_green_bom_material_cannot_be_deleted(): void
+    {
+        $factor = EmissionFactor::create([
+            'name' => 'Kapas',
+            'type' => 'material',
+            'unit' => 'kg CO2e/kg',
+            'value_kg_co2e' => 1.25,
+        ]);
+        $product = Product::create(['sku' => 'PRD-EF', 'name' => 'Produk uji', 'unit' => 'pcs', 'selling_price' => 0]);
+        $bom = GreenBom::create(['product_id' => $product->id, 'version' => 'v1', 'output_qty' => 1]);
+        $bom->materials()->create([
+            'material_name' => 'Kapas',
+            'emission_factor_id' => $factor->id,
+            'quantity' => 2,
+            'unit' => 'kg',
+        ]);
+
+        $this->actingAs($this->admin())
+            ->delete("/green/faktor-emisi/{$factor->id}")
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseHas('emission_factors', ['id' => $factor->id]);
+        $this->assertDatabaseHas('green_bom_materials', ['emission_factor_id' => $factor->id]);
+    }
+
+    private function admin(): User
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        return $admin;
+    }
+
+    private function electricityFactor(): EmissionFactor
+    {
+        return EmissionFactor::create([
+            'name' => 'Listrik PLN',
+            'type' => 'electricity',
+            'unit' => 'kg CO2e/kWh',
+            'value_kg_co2e' => 0.87,
+        ]);
     }
 }
