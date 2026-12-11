@@ -17,8 +17,7 @@ class EcoPassportService
     public function createDraft(WorkOrder $workOrder): EcoPassport
     {
         return DB::transaction(function () use ($workOrder) {
-            $locked = WorkOrder::query()->lockForUpdate()->findOrFail($workOrder->id);
-            abort_unless($locked->isCompleted(), 409, 'Work Order harus selesai sebelum dibuatkan Eco-Passport.');
+            $locked = $this->lockCompletedWorkOrder($workOrder);
 
             $passport = new EcoPassport();
             $passport->work_order_id = $locked->id;
@@ -27,6 +26,35 @@ class EcoPassportService
 
             return $passport;
         }, 3);
+    }
+
+    public function updateDraft(EcoPassport $passport, WorkOrder $workOrder): void
+    {
+        DB::transaction(function () use ($passport, $workOrder) {
+            $locked = EcoPassport::query()->lockForUpdate()->findOrFail($passport->id);
+            abort_unless($locked->isDraft(), 409, 'Hanya draft Eco-Passport yang dapat diubah.');
+
+            $locked->workOrder()->associate($this->lockCompletedWorkOrder($workOrder));
+            $locked->save();
+        }, 3);
+    }
+
+    public function deleteDraft(EcoPassport $passport): void
+    {
+        $deleted = EcoPassport::query()
+            ->whereKey($passport->getKey())
+            ->where('publication_status', EcoPassport::STATUS_DRAFT)
+            ->delete();
+
+        abort_unless($deleted === 1, 409, 'Hanya draft Eco-Passport yang dapat dihapus.');
+    }
+
+    private function lockCompletedWorkOrder(WorkOrder $workOrder): WorkOrder
+    {
+        $locked = WorkOrder::query()->lockForUpdate()->findOrFail($workOrder->id);
+        abort_unless($locked->isCompleted(), 409, 'Work Order harus sudah selesai untuk Eco-Passport.');
+
+        return $locked;
     }
 
     public function publish(EcoPassport $passport): void
