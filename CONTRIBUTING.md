@@ -22,7 +22,7 @@ Dokumen ini adalah acuan standar kerja bersama untuk 7 anggota tim pengembang pr
      - `feature/FR-10-material-sirkular`
      - `feature/FR-15-green-bom`
 3. **Penggabungan Melalui Pull Request (PR):**
-   - Buat PR dari `feature/FR-xx-...` menuju branch `develop`.
+   - Buat PR dari branch fitur Anda menuju branch integrasi target (`main` / `develop`).
    - Wajib ditinjau dan disetujui (*Approved*) oleh **minimal 1 anggota tim lain (reviewer)** sebelum di-merge.
    - Semua automated test & linting di GitHub Actions harus berstatus hijau (*Passed*).
 
