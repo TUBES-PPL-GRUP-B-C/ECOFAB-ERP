@@ -8,7 +8,6 @@ use App\Models\EmissionFactor;
 use App\Models\GreenBom;
 use App\Models\Machine;
 use App\Models\Product;
-use App\Services\CarbonCalculatorService;
 use App\Services\GreenBomService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,8 +17,7 @@ use Illuminate\View\View;
 class GreenBomController extends Controller
 {
     public function __construct(
-        protected GreenBomService $greenBoms,
-        protected CarbonCalculatorService $calculator
+        protected GreenBomService $greenBoms
     ) {
     }
 
@@ -158,44 +156,12 @@ class GreenBomController extends Controller
             return $this->lockedResponse($bom);
         }
 
-        $bom->load(['materials.emissionFactor', 'machines.machine.emissionFactor']);
-
-        $calcMaterials = [];
-        foreach ($bom->materials as $mat) {
-            $factorVal = $mat->emissionFactor ? (float) $mat->emissionFactor->value_kg_co2e : 0.0;
-            $calcMaterials[] = [
-                'quantity' => (float) $mat->quantity,
-                'factor'   => $factorVal,
-                'cost'     => (float) $mat->unit_cost,
-            ];
-        }
-
-        $calcMachines = [];
-        foreach ($bom->machines as $mch) {
-            $machine = $mch->machine;
-            $factorVal = ($machine && $machine->emissionFactor) ? (float) $machine->emissionFactor->value_kg_co2e : 0.0;
-            $calcMachines[] = [
-                'hours'     => (float) $mch->hours,
-                'power_kwh' => (float) $mch->power_kw,
-                'factor'    => $factorVal,
-                'cost'      => (float) $mch->rate_per_hour,
-            ];
-        }
-
-        $calcResult = $this->calculator->calculateBomEmissions(
-            $calcMaterials,
-            $calcMachines,
-            (float) $bom->output_qty
-        );
-
-        $bom->update([
-            'total_emission' => $calcResult['total_emission'],
-            'total_cost'     => $calcResult['total_cost'],
-        ]);
+        $bom = $this->greenBoms->recalculate($bom);
+        $perUnit = number_format($bom->emission_per_unit, 4, ',', '.');
 
         return redirect()
-            ->back()
-            ->with('success', "Kalkulasi emisi berhasil diperbarui: {$calcResult['emission_per_unit']} kg CO₂e / unit.");
+            ->route('produksi.bom.show', $bom)
+            ->with('success', "Kalkulasi emisi berhasil diperbarui: {$perUnit} kg CO₂e / unit.");
     }
 
     private function materialFactors()

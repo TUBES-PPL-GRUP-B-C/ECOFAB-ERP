@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\CarbonCalculatorService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -43,13 +44,23 @@ class GreenBom extends Model
 
     public function getEmissionPerUnitAttribute(): float
     {
-        $divisor = (float) $this->output_qty > 0 ? (float) $this->output_qty : 1.0;
-        return round((float) $this->total_emission / $divisor, 4);
+        return $this->perUnit((float) $this->total_emission, CarbonCalculatorService::EMISSION_SCALE);
     }
 
     public function getCostPerUnitAttribute(): float
     {
-        $divisor = (float) $this->output_qty > 0 ? (float) $this->output_qty : 1.0;
-        return round((float) $this->total_cost / $divisor, 2);
+        return $this->perUnit((float) $this->total_cost, CarbonCalculatorService::COST_SCALE);
+    }
+
+    /**
+     * Pembagian per unit tetap di CarbonCalculatorService. Data lama dengan
+     * output 0 (sebelum validasi > 0 berlaku) diperlakukan sebagai 1 unit
+     * agar halaman tidak error.
+     */
+    private function perUnit(float $total, int $scale): float
+    {
+        $outputQty = (float) $this->output_qty > 0 ? (float) $this->output_qty : 1.0;
+
+        return app(CarbonCalculatorService::class)->perUnit($total, $outputQty, $scale);
     }
 }
