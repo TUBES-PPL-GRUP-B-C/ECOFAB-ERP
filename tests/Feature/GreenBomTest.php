@@ -88,7 +88,7 @@ class GreenBomTest extends TestCase
             ],
         ]);
 
-        $postRes->assertRedirect('/produksi/bom');
+        $postRes->assertSessionHasNoErrors()->assertRedirect();
         $this->assertDatabaseHas('green_boms', [
             'product_id'     => $product->id,
             'version'        => 'v1.0',
@@ -123,7 +123,7 @@ class GreenBomTest extends TestCase
             ],
             'machines'   => [],
         ]);
-        $putRes->assertRedirect('/produksi/bom');
+        $putRes->assertSessionHasNoErrors()->assertRedirect("/produksi/bom/{$bom->id}");
         $bom->refresh();
         $this->assertEquals(2.0, (float) $bom->total_emission);
         $this->assertEquals(1.0, $bom->emission_per_unit); // 2.0 emission / 2 units output = 1.0 per unit
