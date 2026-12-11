@@ -123,9 +123,15 @@ class WorkOrderController extends Controller
     // FR-18 WO Otomatis
     public function finish(FinishWorkOrderRequest $request, WorkOrder $workOrder): RedirectResponse
     {
-        $this->service->finish($workOrder, $request->validated());
+        $validated = $request->validated();
+        $this->service->finish($workOrder, $validated);
+
+        $hasWaste = ! empty($validated['waste_type']) && isset($validated['waste_weight_kg']);
+        $message = $hasWaste
+            ? 'Work Order berhasil diselesaikan dan limbah produksi otomatis tercatat.'
+            : 'Work Order berhasil diselesaikan.';
 
         return redirect()->route('produksi.wo.show', $workOrder)
-            ->with('success', 'Work Order berhasil diselesaikan dan limbah produksi otomatis tercatat.');
+            ->with('success', $message);
     }
 }
