@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\GreenBom;
 use App\Models\Product;
 use App\Models\User;
+use App\Models\WorkOrder;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -71,5 +73,63 @@ class ProductTest extends TestCase
         $delRes->assertRedirect('/produksi/produk');
         $this->assertDatabaseMissing('products', ['id' => $product->id]);
         Storage::disk('public')->assertMissing($photoPath);
+    }
+
+    public function test_invalid_product_input_and_non_image_photo_are_rejected(): void
+    {
+        Storage::fake('public');
+
+        $this->actingAs($this->produksiUser())->post('/produksi/produk', [
+            'sku' => '',
+            'name' => '',
+            'unit' => 'pcs',
+            'selling_price' => -1,
+            'photo' => UploadedFile::fake()->create('katalog.pdf', 100, 'application/pdf'),
+        ])->assertSessionHasErrors(['sku', 'name', 'selling_price', 'photo']);
+
+        $this->assertDatabaseCount('products', 0);
+    }
+
+    public function test_product_with_green_bom_cannot_be_deleted(): void
+    {
+        $product = $this->product();
+        GreenBom::create(['product_id' => $product->id, 'version' => 'v1', 'output_qty' => 1]);
+
+        $this->actingAs($this->produksiUser())
+            ->delete("/produksi/produk/{$product->id}")
+            ->assertRedirect('/produksi/produk')
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseHas('products', ['id' => $product->id]);
+    }
+
+    public function test_product_used_by_work_order_cannot_be_deleted(): void
+    {
+        $product = $this->product();
+        WorkOrder::forceCreate([
+            'wo_number' => 'WO-UJI-001',
+            'product_name' => $product->name,
+            'product_id' => $product->id,
+            'target_quantity' => 10,
+        ]);
+
+        $this->actingAs($this->produksiUser())
+            ->delete("/produksi/produk/{$product->id}")
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseHas('products', ['id' => $product->id]);
+    }
+
+    private function product(): Product
+    {
+        return Product::create(['sku' => 'PRD-DEL', 'name' => 'Produk uji', 'unit' => 'pcs', 'selling_price' => 0]);
+    }
+
+    private function produksiUser(): User
+    {
+        $user = User::factory()->create();
+        $user->assignRole('produksi');
+
+        return $user;
     }
 }

@@ -45,6 +45,7 @@ Route::middleware(['auth', 'permission:produksi.view'])->group(function () {
     Route::get('/bom/{bom}/edit', [GreenBomController::class, 'edit'])->middleware('permission:produksi.update')->name('produksi.bom.edit');
     Route::put('/bom/{bom}', [GreenBomController::class, 'update'])->middleware('permission:produksi.update')->name('produksi.bom.update');
     Route::delete('/bom/{bom}', [GreenBomController::class, 'destroy'])->middleware('permission:produksi.delete')->name('produksi.bom.destroy');
+    Route::post('/bom/{bom}/versi-baru', [GreenBomController::class, 'createVersion'])->middleware('permission:produksi.create')->name('produksi.bom.versions.store');
     Route::post('/bom/{bom}/hitung', [GreenBomController::class, 'hitung'])->middleware('permission:produksi.update')->name('produksi.bom.hitung');
 
     // Modul Work Order (Rekan Tim)

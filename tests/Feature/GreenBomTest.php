@@ -7,6 +7,7 @@ use App\Models\GreenBom;
 use App\Models\Machine;
 use App\Models\Product;
 use App\Models\User;
+use App\Models\WorkOrder;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -87,7 +88,7 @@ class GreenBomTest extends TestCase
             ],
         ]);
 
-        $postRes->assertRedirect('/produksi/bom');
+        $postRes->assertSessionHasNoErrors()->assertRedirect();
         $this->assertDatabaseHas('green_boms', [
             'product_id'     => $product->id,
             'version'        => 'v1.0',
@@ -122,7 +123,7 @@ class GreenBomTest extends TestCase
             ],
             'machines'   => [],
         ]);
-        $putRes->assertRedirect('/produksi/bom');
+        $putRes->assertSessionHasNoErrors()->assertRedirect("/produksi/bom/{$bom->id}");
         $bom->refresh();
         $this->assertEquals(2.0, (float) $bom->total_emission);
         $this->assertEquals(1.0, $bom->emission_per_unit); // 2.0 emission / 2 units output = 1.0 per unit
@@ -131,5 +132,28 @@ class GreenBomTest extends TestCase
         $delRes = $this->actingAs($user)->delete("/produksi/bom/{$bom->id}");
         $delRes->assertRedirect('/produksi/bom');
         $this->assertDatabaseMissing('green_boms', ['id' => $bom->id]);
+    }
+
+    public function test_green_bom_used_by_work_order_cannot_be_deleted(): void
+    {
+        $user = User::factory()->create();
+        $user->assignRole('produksi');
+
+        $product = Product::create(['sku' => 'PRD-WO', 'name' => 'Produk WO', 'unit' => 'pcs', 'selling_price' => 0]);
+        $bom = GreenBom::create(['product_id' => $product->id, 'version' => 'v1', 'output_qty' => 1]);
+        WorkOrder::forceCreate([
+            'wo_number' => 'WO-BOM-001',
+            'product_name' => $product->name,
+            'product_id' => $product->id,
+            'bom_id' => $bom->id,
+            'target_quantity' => 5,
+        ]);
+
+        $this->actingAs($user)
+            ->delete("/produksi/bom/{$bom->id}")
+            ->assertRedirect('/produksi/bom')
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseHas('green_boms', ['id' => $bom->id]);
     }
 }

@@ -7,7 +7,7 @@
             <a href="{{ route('produksi.bom.index') }}" class="text-sm font-semibold text-slate-600 hover:text-brand-800">
                 Kembali ke daftar
             </a>
-            @can('produksi.update')
+            @if(! $isLocked && auth()->user()->can('produksi.update'))
                 <form action="{{ route('produksi.bom.hitung', $bom) }}" method="POST" class="inline">
                     @csrf
                     <button type="submit" class="rounded-lg border border-emerald-600 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 transition-colors">
@@ -17,9 +17,29 @@
                 <a href="{{ route('produksi.bom.edit', $bom) }}" class="rounded-lg bg-brand-800 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-900">
                     Ubah
                 </a>
-            @endcan
+            @endif
         </x-slot:actions>
     </x-page-header>
+
+    @php
+        $materialsWithoutFactor = $bom->materials->whereNull('emission_factor_id')->count();
+        $machinesWithoutFactor = $bom->machines->filter(fn ($line) => ! $line->machine?->emissionFactor)->count();
+    @endphp
+    @if($materialsWithoutFactor > 0 || $machinesWithoutFactor > 0)
+        <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800" role="status">
+            Hasil emisi belum lengkap:
+            @if($materialsWithoutFactor > 0) {{ $materialsWithoutFactor }} bahan @endif
+            @if($materialsWithoutFactor > 0 && $machinesWithoutFactor > 0) dan @endif
+            @if($machinesWithoutFactor > 0) {{ $machinesWithoutFactor }} mesin @endif
+            belum memiliki faktor emisi sehingga dihitung 0 kg CO₂e.
+        </div>
+    @endif
+
+    @if($isLocked)
+        <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800" role="status">
+            Resep ini sudah dipakai Work Order yang berjalan atau selesai, sehingga dikunci agar data produksi tetap konsisten. Gunakan <span class="font-semibold">Buat Versi Baru</span> untuk mengubah resep.
+        </div>
+    @endif
 
     <!-- Ringkasan Metrik Emisi & Biaya -->
     <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -145,6 +165,42 @@
                 @endforeach
             </x-table>
         @endif
+    </x-card>
+
+    <x-card title="Versi Resep" subtitle="Setiap perubahan besar pada resep dicatat sebagai versi baru agar riwayat emisi tiap versi tetap tersimpan.">
+        <div class="grid gap-6 md:grid-cols-2">
+            <div>
+                <h3 class="mb-2 text-xs font-semibold uppercase text-slate-500">Versi lain untuk {{ $bom->product->name }}</h3>
+                @if($otherVersions->isEmpty())
+                    <p class="text-xs text-slate-500">Belum ada versi lain.</p>
+                @else
+                    <ul class="divide-y divide-slate-100 text-sm">
+                        @foreach($otherVersions as $version)
+                            <li class="flex items-center justify-between py-2">
+                                <a href="{{ route('produksi.bom.show', $version) }}" class="font-mono font-semibold text-brand-800 hover:text-brand-950">{{ $version->version }}</a>
+                                <span class="font-mono text-xs text-emerald-700">{{ number_format($version->emission_per_unit, 4) }} kg CO₂e / unit</span>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+            </div>
+
+            @can('produksi.create')
+                <form action="{{ route('produksi.bom.versions.store', $bom) }}" method="POST" class="space-y-3">
+                    @csrf
+                    <x-form-input
+                        name="new_version"
+                        label="Buat Versi Baru dari {{ $bom->version }}"
+                        :required="true"
+                        placeholder="Contoh: v1.1"
+                        help="Bahan dan mesin disalin, lalu dihitung ulang dengan faktor emisi dan daya mesin terbaru."
+                    />
+                    <button type="submit" class="rounded-lg bg-brand-800 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-900">
+                        Buat Versi Baru
+                    </button>
+                </form>
+            @endcan
+        </div>
     </x-card>
 
     @can('produksi.delete')

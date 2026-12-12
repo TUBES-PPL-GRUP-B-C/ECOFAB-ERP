@@ -4,6 +4,9 @@ namespace App\Http\Controllers\Produksi;
 
 use App\Http\Controllers\Controller;
 use App\Models\Product;
+use App\Models\SalesOrderItem;
+use App\Models\StockMovement;
+use App\Models\WorkOrder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -83,7 +86,17 @@ class ProductController extends Controller
     public function destroy(Product $produk): RedirectResponse
     {
         if ($produk->greenBoms()->exists()) {
-            abort(409, 'Produk yang memiliki Green BoM tidak dapat dihapus.');
+            return redirect()
+                ->route('produksi.produk.index')
+                ->with('error', "Produk {$produk->name} masih memiliki Green BoM sehingga tidak dapat dihapus.");
+        }
+
+        // Tabel WO, sales order, dan mutasi stok merujuk product_id tanpa FK,
+        // jadi penghapusan akan meninggalkan data yatim tanpa cek ini.
+        if ($this->isUsedByOtherModules($produk)) {
+            return redirect()
+                ->route('produksi.produk.index')
+                ->with('error', "Produk {$produk->name} sudah dipakai pada Work Order, Sales Order, atau mutasi stok sehingga tidak dapat dihapus.");
         }
 
         if ($produk->photo) {
@@ -95,6 +108,13 @@ class ProductController extends Controller
         return redirect()
             ->route('produksi.produk.index')
             ->with('success', 'Produk berhasil dihapus.');
+    }
+
+    private function isUsedByOtherModules(Product $product): bool
+    {
+        return WorkOrder::where('product_id', $product->id)->exists()
+            || SalesOrderItem::where('product_id', $product->id)->exists()
+            || StockMovement::where('product_id', $product->id)->exists();
     }
 
     private function rules(?int $ignoreId = null): array
