@@ -85,7 +85,7 @@
             </div>
             <div>
                 <dt class="text-xs font-semibold text-slate-500 uppercase">Output Target Batch</dt>
-                <dd class="text-sm text-slate-700">{{ $bom->output_qty }} {{ $bom->product->unit }}</dd>
+                <dd class="text-sm text-slate-700">{{ format_kuantitas($bom->output_qty, 3) }} {{ $bom->product->unit }}</dd>
             </div>
             @if($bom->notes)
                 <div class="sm:col-span-4">
@@ -119,7 +119,7 @@
                         <td class="px-6 py-4 text-xs text-slate-600">
                             {{ $mat->emissionFactor ? $mat->emissionFactor->name . ' (' . number_format($mat->emissionFactor->value_kg_co2e, 4) . ' ' . $mat->emissionFactor->unit . ')' : '—' }}
                         </td>
-                        <td class="px-6 py-4 text-sm text-slate-700">{{ number_format($mat->quantity, 4) }} {{ $mat->unit }}</td>
+                        <td class="px-6 py-4 text-sm text-slate-700">{{ format_kuantitas($mat->quantity, 4) }} {{ $mat->unit }}</td>
                         <td class="px-6 py-4 text-right font-mono text-sm text-slate-700">Rp {{ number_format($mat->unit_cost, 2, ',', '.') }}</td>
                         <td class="px-6 py-4 text-right font-mono text-sm font-semibold text-emerald-700">{{ number_format($mat->subtotal_emission, 4) }} kg CO₂e</td>
                         <td class="px-6 py-4 text-right font-mono text-sm text-slate-800">Rp {{ number_format($mat->subtotal_cost, 2, ',', '.') }}</td>
@@ -153,8 +153,8 @@
                             <div>{{ $mch->machine->name }}</div>
                             <div class="text-xs font-mono text-slate-500">{{ $mch->machine->code }}</div>
                         </td>
-                        <td class="px-6 py-4 text-sm font-mono text-slate-700">{{ number_format($mch->power_kw, 2) }} kW</td>
-                        <td class="px-6 py-4 text-sm text-slate-700">{{ number_format($mch->hours, 3) }} Jam</td>
+                        <td class="px-6 py-4 text-sm font-mono text-slate-700">{{ format_kuantitas($mch->power_kw, 2) }} kW</td>
+                        <td class="px-6 py-4 text-sm text-slate-700">{{ format_kuantitas($mch->hours, 3) }} Jam</td>
                         <td class="px-6 py-4 text-xs text-slate-600">
                             {{ $mch->machine->emissionFactor ? $mch->machine->emissionFactor->name . ' (' . number_format($mch->machine->emissionFactor->value_kg_co2e, 4) . ' ' . $mch->machine->emissionFactor->unit . ')' : '—' }}
                         </td>

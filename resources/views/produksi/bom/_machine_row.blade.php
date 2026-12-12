@@ -6,7 +6,7 @@
             <option value="">-- Pilih Mesin --</option>
             @foreach($machines as $machine)
                 <option value="{{ $machine->id }}" @selected((string) ($row['machine_id'] ?? '') === (string) $machine->id)>
-                    {{ $machine->name }} ({{ $machine->code }} - {{ number_format($machine->power_kw, 2) }} kW){{ $machine->status !== 'active' ? ' - ' . $machine->status_label : '' }}
+                    {{ $machine->name }} ({{ $machine->code }} - {{ format_kuantitas($machine->power_kw, 2) }} kW){{ $machine->status !== 'active' ? ' - ' . $machine->status_label : '' }}
                 </option>
             @endforeach
         </select>
