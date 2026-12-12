@@ -23,6 +23,46 @@ class ProductTest extends TestCase
         $this->seed(RolePermissionSeeder::class);
     }
 
+    public function test_product_list_can_be_searched_and_filtered_by_category(): void
+    {
+        $user = User::factory()->create();
+        $user->assignRole('produksi');
+
+        Product::create(['sku' => 'PRD-KRS', 'name' => 'Kursi Rotan', 'category' => 'Furnitur', 'unit' => 'pcs', 'selling_price' => 850000]);
+        Product::create(['sku' => 'PRD-TAS', 'name' => 'Tas Daur Ulang', 'category' => 'Aksesori', 'unit' => 'pcs', 'selling_price' => 1250000]);
+
+        $this->actingAs($user)->get('/produksi/produk?cari=rotan')
+            ->assertOk()
+            ->assertSee('Kursi Rotan')
+            ->assertDontSee('Tas Daur Ulang');
+
+        $this->actingAs($user)->get('/produksi/produk?cari=PRD-TAS')
+            ->assertOk()
+            ->assertSee('Tas Daur Ulang')
+            ->assertDontSee('Kursi Rotan');
+
+        $this->actingAs($user)->get('/produksi/produk?category=Aksesori')
+            ->assertOk()
+            ->assertSee('Tas Daur Ulang')
+            ->assertSee('Rp 1.250.000')
+            ->assertDontSee('Kursi Rotan');
+    }
+
+    public function test_guest_and_unauthorized_roles_cannot_manage_products(): void
+    {
+        $product = Product::create(['sku' => 'PRD-AUTH', 'name' => 'Rak Bambu', 'unit' => 'pcs', 'selling_price' => 0]);
+
+        $this->get('/produksi/produk')->assertRedirect('/login');
+
+        $user = User::factory()->create();
+        $user->assignRole('penjualan');
+
+        $this->actingAs($user)->get('/produksi/produk')->assertForbidden();
+        $this->actingAs($user)->post('/produksi/produk', ['sku' => 'PRD-X', 'name' => 'X', 'unit' => 'pcs'])->assertForbidden();
+        $this->actingAs($user)->delete("/produksi/produk/{$product->id}")->assertForbidden();
+        $this->assertDatabaseHas('products', ['id' => $product->id]);
+    }
+
     public function test_product_crud_and_photo_upload(): void
     {
         Storage::fake('public');
