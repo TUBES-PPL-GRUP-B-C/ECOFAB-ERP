@@ -10,6 +10,9 @@
             <a href="{{ route('gudang.grn.index') }}" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                 Kembali
             </a>
+            <a href="{{ route('gudang.grn.print', $receipt->id) }}" target="_blank" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                Cetak GRN
+            </a>
             @can('gudang.update')
                 <a href="{{ route('gudang.grn.edit', $receipt->id) }}" class="rounded-lg bg-brand-800 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-900">
                     Edit Catatan

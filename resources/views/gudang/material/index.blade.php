@@ -6,13 +6,16 @@
         title="Material Sirkular & Bahan Baku (FR-10)"
         subtitle="Kelola katalog bahan baku, faktor jejak karbon, dan monitoring stok minimum"
     >
-        @can('gudang.create')
-            <x-slot:actions>
+        <x-slot:actions>
+            <a href="{{ route('gudang.material.export', request()->query()) }}" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                Ekspor CSV
+            </a>
+            @can('gudang.create')
                 <a href="{{ route('gudang.material.create') }}" class="rounded-lg bg-brand-800 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-900">
                     + Tambah Material
                 </a>
-            </x-slot:actions>
-        @endcan
+            @endcan
+        </x-slot:actions>
     </x-page-header>
 
     @if($lowStockCount > 0)
