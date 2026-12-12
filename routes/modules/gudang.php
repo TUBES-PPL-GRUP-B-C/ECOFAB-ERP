@@ -49,6 +49,7 @@ Route::middleware(['auth', 'permission:gudang.view'])->group(function () {
 
     // FR-10: Kelola Material
     Route::get('/material', [MaterialController::class, 'index'])->name('gudang.material.index');
+    Route::get('/material/export', [MaterialController::class, 'export'])->name('gudang.material.export');
     Route::get('/material/create', [MaterialController::class, 'create'])
         ->middleware('permission:gudang.create')->name('gudang.material.create');
     Route::post('/material', [MaterialController::class, 'store'])
@@ -63,6 +64,7 @@ Route::middleware(['auth', 'permission:gudang.view'])->group(function () {
 
     // FR-11: Kelola Mutasi Stok
     Route::get('/mutasi', [StockMovementController::class, 'index'])->name('gudang.mutasi.index');
+    Route::get('/mutasi/export', [StockMovementController::class, 'export'])->name('gudang.mutasi.export');
     Route::get('/mutasi/create', [StockMovementController::class, 'create'])
         ->middleware('permission:gudang.create')->name('gudang.mutasi.create');
     Route::post('/mutasi', [StockMovementController::class, 'store'])
@@ -82,6 +84,7 @@ Route::middleware(['auth', 'permission:gudang.view'])->group(function () {
     Route::post('/grn', [GoodsReceiptController::class, 'store'])
         ->middleware('permission:gudang.create')->name('gudang.grn.store');
     Route::get('/grn/{grn}', [GoodsReceiptController::class, 'show'])->name('gudang.grn.show');
+    Route::get('/grn/{grn}/cetak', [GoodsReceiptController::class, 'print'])->name('gudang.grn.print');
     Route::get('/grn/{grn}/edit', [GoodsReceiptController::class, 'edit'])
         ->middleware('permission:gudang.update')->name('gudang.grn.edit');
     Route::put('/grn/{grn}', [GoodsReceiptController::class, 'update'])

@@ -3,14 +3,17 @@
 namespace App\Http\Controllers\Gudang;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Gudang\StoreStockMovementRequest;
 use App\Models\Material;
 use App\Models\StockMovement;
 use App\Models\Warehouse;
 use App\Services\StockService;
+use App\Services\WarehouseReportService;
 use Exception;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class StockMovementController extends Controller
 {
@@ -51,6 +54,11 @@ class StockMovementController extends Controller
         return view('gudang.mutasi.index', compact('movements', 'materials', 'warehouses'));
     }
 
+    public function export(Request $request, WarehouseReportService $reportService): StreamedResponse
+    {
+        return $reportService->exportMovementsCsv($request);
+    }
+
     public function create(): View
     {
         $materials = Material::all();
@@ -59,37 +67,27 @@ class StockMovementController extends Controller
         return view('gudang.mutasi.create', compact('materials', 'warehouses'));
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreStockMovementRequest $request): RedirectResponse
     {
-        $type = $request->input('type');
-
-        $request->validate([
-            'type'              => ['required', 'in:transfer,adjustment'],
-            'material_id'       => ['required', 'exists:materials,id'],
-            'notes'             => ['nullable', 'string', 'max:500'],
-            'from_warehouse_id' => ['required_if:type,transfer', 'nullable', 'exists:warehouses,id', 'different:to_warehouse_id'],
-            'to_warehouse_id'   => ['required_if:type,transfer', 'nullable', 'exists:warehouses,id'],
-            'qty'               => ['required_if:type,transfer', 'nullable', 'numeric', 'min:0.01'],
-            'warehouse_id'      => ['required_if:type,adjustment', 'nullable', 'exists:warehouses,id'],
-            'actual_qty'        => ['required_if:type,adjustment', 'nullable', 'numeric', 'min:0'],
-        ]);
+        $validated = $request->validated();
+        $type = $validated['type'];
 
         try {
             if ($type === 'transfer') {
                 $this->stockService->transferStock(
-                    materialId: (int) $request->input('material_id'),
-                    fromWarehouseId: (int) $request->input('from_warehouse_id'),
-                    toWarehouseId: (int) $request->input('to_warehouse_id'),
-                    qty: (float) $request->input('qty'),
-                    notes: $request->input('notes'),
+                    materialId: (int) $validated['material_id'],
+                    fromWarehouseId: (int) $validated['from_warehouse_id'],
+                    toWarehouseId: (int) $validated['to_warehouse_id'],
+                    qty: (float) $validated['qty'],
+                    notes: $validated['notes'] ?? null,
                     userId: auth()->id()
                 );
             } else {
                 $this->stockService->adjustStock(
-                    materialId: (int) $request->input('material_id'),
-                    warehouseId: (int) $request->input('warehouse_id'),
-                    actualQty: (float) $request->input('actual_qty'),
-                    notes: $request->input('notes'),
+                    materialId: (int) $validated['material_id'],
+                    warehouseId: (int) $validated['warehouse_id'],
+                    actualQty: (float) $validated['actual_qty'],
+                    notes: $validated['notes'] ?? null,
                     userId: auth()->id()
                 );
             }

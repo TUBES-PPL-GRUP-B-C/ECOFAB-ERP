@@ -6,13 +6,16 @@
         title="Mutasi & Pergerakan Stok (FR-11)"
         subtitle="Riwayat audit mutasi transfer antar-gudang dan penyesuaian stok opname fisik"
     >
-        @can('gudang.create')
-            <x-slot:actions>
+        <x-slot:actions>
+            <a href="{{ route('gudang.mutasi.export', request()->query()) }}" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                Ekspor CSV
+            </a>
+            @can('gudang.create')
                 <a href="{{ route('gudang.mutasi.create') }}" class="rounded-lg bg-brand-800 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-900">
                     + Buat Mutasi Baru
                 </a>
-            </x-slot:actions>
-        @endcan
+            @endcan
+        </x-slot:actions>
     </x-page-header>
 
     <x-card title="Log Audit Pergerakan Stok" subtitle="Riwayat perubahan stok bersifat permanen dan tidak dapat dihapus (NFR-12).">

@@ -3,11 +3,15 @@
 namespace App\Http\Controllers\Gudang;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Gudang\StoreMaterialRequest;
+use App\Http\Requests\Gudang\UpdateMaterialRequest;
 use App\Models\EmissionFactor;
 use App\Models\Material;
+use App\Services\WarehouseReportService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MaterialController extends Controller
 {
@@ -41,24 +45,9 @@ class MaterialController extends Controller
         return view('gudang.material.create', compact('emissionFactors'));
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreMaterialRequest $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'sku'                => ['required', 'string', 'max:30', 'unique:materials,sku'],
-            'name'               => ['required', 'string', 'max:150'],
-            'category'           => ['required', 'string', 'max:50'],
-            'unit'               => ['required', 'string', 'max:20'],
-            'min_stock'          => ['required', 'numeric', 'min:0'],
-            'unit_cost'          => ['required', 'numeric', 'min:0'],
-            'emission_factor_id' => ['nullable', 'exists:emission_factors,id'],
-        ], [
-            'sku.required'       => 'SKU material wajib diisi.',
-            'sku.unique'         => 'SKU material sudah digunakan.',
-            'name.required'      => 'Nama material wajib diisi.',
-            'unit.required'      => 'Satuan ukuran wajib diisi.',
-            'min_stock.required' => 'Batas stok minimum wajib diisi.',
-            'unit_cost.required' => 'Biaya satuan standar wajib diisi.',
-        ]);
+        $validated = $request->validated();
 
         Material::create($validated);
 
@@ -66,13 +55,19 @@ class MaterialController extends Controller
             ->with('success', "Material '{$validated['name']}' berhasil ditambahkan.");
     }
 
-    public function show(int $id): View
+    public function export(Request $request, WarehouseReportService $reportService): StreamedResponse
+    {
+        return $reportService->exportMaterialsCsv($request);
+    }
+
+    public function show(int $id, WarehouseReportService $reportService): View
     {
         $material = Material::with(['emissionFactor', 'stocks.warehouse', 'movements' => function ($q) {
-            $q->latest()->limit(10);
+            $q->with(['fromWarehouse', 'toWarehouse'])->latest('movement_date')->limit(10);
         }])->findOrFail($id);
+        $valuation = $reportService->getMaterialValuation($material);
 
-        return view('gudang.material.show', compact('material'));
+        return view('gudang.material.show', compact('material', 'valuation'));
     }
 
     public function edit(int $id): View
@@ -83,21 +78,10 @@ class MaterialController extends Controller
         return view('gudang.material.edit', compact('material', 'emissionFactors'));
     }
 
-    public function update(Request $request, int $id): RedirectResponse
+    public function update(UpdateMaterialRequest $request, int $id): RedirectResponse
     {
         $material = Material::findOrFail($id);
-
-        $validated = $request->validate([
-            'sku'                => ['required', 'string', 'max:30', 'unique:materials,sku,' . $material->id],
-            'name'               => ['required', 'string', 'max:150'],
-            'category'           => ['required', 'string', 'max:50'],
-            'unit'               => ['required', 'string', 'max:20'],
-            'min_stock'          => ['required', 'numeric', 'min:0'],
-            'unit_cost'          => ['required', 'numeric', 'min:0'],
-            'emission_factor_id' => ['nullable', 'exists:emission_factors,id'],
-        ]);
-
-        $material->update($validated);
+        $material->update($request->validated());
 
         return redirect()->route('gudang.material.index')
             ->with('success', "Data material '{$material->name}' berhasil diperbarui.");

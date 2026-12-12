@@ -69,7 +69,20 @@
 
             <div class="flex justify-between items-center pt-4 border-t border-slate-100">
                 @can('gudang.delete')
-                    <button type="button" onclick="if(confirm('Hapus material ini?')) document.getElementById('delete-mat-form').submit();" class="text-xs font-semibold text-rose-600 hover:text-rose-800">
+                    <button
+                        type="button"
+                        x-data
+                        x-on:click="$dispatch('open-confirm-modal', {
+                            title: 'Verifikasi Hapus Material',
+                            message: 'Apakah Anda yakin ingin menghapus material {{ addslashes($material->name) }}?',
+                            detail: 'Material yang masih memiliki saldo stok aktif tidak dapat dihapus.',
+                            confirmText: 'Lanjutkan Hapus',
+                            cancelText: 'Batal',
+                            variant: 'danger',
+                            formId: 'delete-mat-form'
+                        })"
+                        class="text-xs font-semibold text-rose-600 hover:text-rose-800"
+                    >
                         Hapus Material
                     </button>
                 @else
@@ -92,4 +105,6 @@
         </form>
     </x-card>
 </div>
+
+@include('gudang.partials.confirm-modal')
 @endsection

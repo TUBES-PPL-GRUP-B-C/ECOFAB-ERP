@@ -59,6 +59,14 @@
                         @endif
                     </dd>
                 </div>
+                <div class="py-2.5 flex justify-between">
+                    <dt class="text-slate-500">Estimasi Nilai Stok</dt>
+                    <dd class="font-bold text-brand-900">{{ format_rupiah($valuation['total_value'] ?? 0) }}</dd>
+                </div>
+                <div class="py-2.5 flex justify-between">
+                    <dt class="text-slate-500">Total Emisi Tersimpan</dt>
+                    <dd class="font-semibold text-emerald-700">{{ format_emisi($valuation['total_co2e'] ?? 0, 2) }}</dd>
+                </div>
             </dl>
         </x-card>
 
@@ -84,6 +92,49 @@
                                     <td class="px-6 py-3 text-sm font-semibold text-slate-900">{{ $stock->warehouse?->name }}</td>
                                     <td class="whitespace-nowrap px-6 py-3 text-right text-sm font-bold text-slate-900">{{ format_angka($stock->qty, 2) }}</td>
                                     <td class="whitespace-nowrap px-6 py-3 text-xs text-slate-600">{{ $material->unit }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </x-table>
+                @endif
+            </x-card>
+
+            <x-card title="Riwayat Mutasi Material (10 Terakhir)" subtitle="Jejak audit keluar/masuk dan transfer bahan ini (FR-11)">
+                @if($material->movements->isEmpty())
+                    <x-empty-state title="Belum ada riwayat mutasi" description="Mutasi stok untuk material ini akan tampil otomatis di sini." />
+                @else
+                    <x-table>
+                        <x-slot:header>
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-bold uppercase text-slate-600">Waktu</th>
+                                <th class="px-6 py-3 text-center text-xs font-bold uppercase text-slate-600">Tipe</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold uppercase text-slate-600">Gudang</th>
+                                <th class="px-6 py-3 text-right text-xs font-bold uppercase text-slate-600">Qty</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold uppercase text-slate-600">Referensi</th>
+                            </tr>
+                        </x-slot:header>
+                        <tbody class="divide-y divide-slate-100 bg-white">
+                            @foreach($material->movements as $mov)
+                                @php
+                                    $movBadge = match($mov->type) {
+                                        'in' => 'selesai',
+                                        'out' => 'kritis',
+                                        'transfer' => 'proses',
+                                        default => 'menunggu',
+                                    };
+                                @endphp
+                                <tr>
+                                    <td class="whitespace-nowrap px-6 py-3 text-xs text-slate-600">{{ format_tanggal($mov->movement_date, 'd M Y H:i') }}</td>
+                                    <td class="whitespace-nowrap px-6 py-3 text-center">
+                                        <x-badge :status="$movBadge">{{ strtoupper($mov->type) }}</x-badge>
+                                    </td>
+                                    <td class="px-6 py-3 text-xs text-slate-700">
+                                        {{ $mov->fromWarehouse?->code ? $mov->fromWarehouse->code . ' → ' : '' }}{{ $mov->toWarehouse?->code ?? ($mov->fromWarehouse?->code ?? '-') }}
+                                    </td>
+                                    <td class="whitespace-nowrap px-6 py-3 text-right text-sm font-bold text-slate-900">{{ format_angka($mov->qty, 2) }}</td>
+                                    <td class="px-6 py-3 text-xs text-slate-500">
+                                        <a href="{{ route('gudang.mutasi.show', $mov->id) }}" class="font-semibold text-brand-800 hover:underline">{{ $mov->reference_type ?? '-' }}</a>
+                                    </td>
                                 </tr>
                             @endforeach
                         </tbody>
