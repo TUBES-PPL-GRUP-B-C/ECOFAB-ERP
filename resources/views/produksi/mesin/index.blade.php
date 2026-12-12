@@ -72,9 +72,9 @@
                     <tr class="hover:bg-slate-50/70 transition-colors">
                         <td class="px-6 py-4 font-mono font-semibold text-brand-900">{{ $machine->code }}</td>
                         <td class="px-6 py-4 font-medium text-slate-800">{{ $machine->name }}</td>
-                        <td class="px-6 py-4 text-slate-700 font-mono text-sm">{{ number_format($machine->power_kw, 2) }} {{ $machine->power_unit }}</td>
+                        <td class="px-6 py-4 text-slate-700 font-mono text-sm">{{ format_kuantitas($machine->power_kw, 2) }} {{ $machine->power_unit }}</td>
                         <td class="px-6 py-4 text-xs text-slate-600">
-                            {{ $machine->emissionFactor ? $machine->emissionFactor->name . ' (' . number_format($machine->emissionFactor->value_kg_co2e, 4) . ' ' . $machine->emissionFactor->unit . ')' : '—' }}
+                            {{ $machine->emissionFactor ? $machine->emissionFactor->name . ' (' . format_kuantitas($machine->emissionFactor->value_kg_co2e, 5) . ' ' . $machine->emissionFactor->unit . ')' : '—' }}
                         </td>
                         <td class="px-6 py-4">
                             <x-badge :status="$machine->status">

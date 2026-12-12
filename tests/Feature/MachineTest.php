@@ -77,6 +77,41 @@ class MachineTest extends TestCase
         $this->assertDatabaseMissing('machines', ['id' => $machine->id]);
     }
 
+    public function test_machine_power_and_factor_are_displayed_in_indonesian_format(): void
+    {
+        $user = User::factory()->create();
+        $user->assignRole('produksi');
+
+        $factor = EmissionFactor::create([
+            'name' => 'Listrik PLN',
+            'type' => 'electricity',
+            'unit' => 'kg CO2e/kWh',
+            'value_kg_co2e' => 0.87,
+        ]);
+        $machine = Machine::create([
+            'code' => 'MSN-FMT',
+            'name' => 'Mesin Amplas',
+            'power_kw' => 1250.75,
+            'power_unit' => 'kW',
+            'emission_factor_id' => $factor->id,
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($user)->get('/produksi/mesin')
+            ->assertOk()
+            ->assertSee('1.250,75 kW')
+            ->assertSee('Listrik PLN (0,87 kg CO2e/kWh)', false)
+            ->assertDontSee('1,250.75');
+
+        $this->actingAs($user)->get("/produksi/mesin/{$machine->id}")
+            ->assertOk()
+            ->assertSee('1.250,75 kW');
+
+        $this->actingAs($user)->get('/produksi/mesin/create')
+            ->assertOk()
+            ->assertSee('Listrik PLN (0,87 kg CO2e/kWh)', false);
+    }
+
     public function test_guest_and_unauthorized_access(): void
     {
         $this->get('/produksi/mesin')->assertRedirect('/login');

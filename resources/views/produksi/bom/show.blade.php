@@ -156,7 +156,7 @@
                         <td class="px-6 py-4 text-sm font-mono text-slate-700">{{ format_kuantitas($mch->power_kw, 2) }} kW</td>
                         <td class="px-6 py-4 text-sm text-slate-700">{{ format_kuantitas($mch->hours, 3) }} Jam</td>
                         <td class="px-6 py-4 text-xs text-slate-600">
-                            {{ $mch->machine->emissionFactor ? $mch->machine->emissionFactor->name . ' (' . number_format($mch->machine->emissionFactor->value_kg_co2e, 4) . ' ' . $mch->machine->emissionFactor->unit . ')' : '—' }}
+                            {{ $mch->machine->emissionFactor ? $mch->machine->emissionFactor->name . ' (' . format_kuantitas($mch->machine->emissionFactor->value_kg_co2e, 5) . ' ' . $mch->machine->emissionFactor->unit . ')' : '—' }}
                         </td>
                         <td class="px-6 py-4 text-right font-mono text-sm text-slate-700">Rp {{ number_format($mch->rate_per_hour, 2, ',', '.') }}</td>
                         <td class="px-6 py-4 text-right font-mono text-sm font-semibold text-emerald-700">{{ format_angka($mch->subtotal_emission, 4) }} kg CO₂e</td>
