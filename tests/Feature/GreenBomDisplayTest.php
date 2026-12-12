@@ -71,4 +71,36 @@ class GreenBomDisplayTest extends TestCase
             ->assertSee('3,5 kW')
             ->assertDontSee('4.000 pcs');
     }
+
+    public function test_emission_values_use_indonesian_decimal_and_thousand_separators(): void
+    {
+        // Rotan 2,5 × 2,1 = 5,25; Gergaji 1,5 jam × 3,5 kW × 0,87 = 4,5675; total 9,8175; per unit ÷ 4 = 2,4544
+        $this->actingAs($this->user)
+            ->get(route('produksi.bom.show', $this->bom))
+            ->assertOk()
+            ->assertSee('5,2500 kg CO₂e')
+            ->assertSee('4,5675 kg CO₂e')
+            ->assertSee('9,8175 kg CO₂e')
+            ->assertSee('2,4544 kg CO₂e')
+            ->assertDontSee('9.8175 kg CO₂e');
+
+        $this->actingAs($this->user)
+            ->get(route('produksi.bom.index'))
+            ->assertSee('2,4544 kg CO₂e');
+
+        $bulk = app(GreenBomService::class)->createVersion($this->bom, 'v2.0');
+        app(GreenBomService::class)->update($bulk, [
+            'output_qty' => 1,
+            'materials' => [
+                ['material_name' => 'Rotan', 'emission_factor_id' => $this->bom->materials->first()->emission_factor_id, 'quantity' => 1000, 'unit' => 'kg', 'unit_cost' => 45000],
+            ],
+            'machines' => [],
+        ]);
+
+        $this->actingAs($this->user)
+            ->get(route('produksi.bom.show', $bulk))
+            ->assertOk()
+            ->assertSee('2.100,0000 kg CO₂e')
+            ->assertSee('1.000 kg');
+    }
 }

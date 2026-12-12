@@ -45,13 +45,13 @@
     <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         <x-stat-card
             title="Emisi per Unit"
-            :value="number_format($bom->emission_per_unit, 4) . ' kg CO₂e'"
+            :value="format_angka($bom->emission_per_unit, 4) . ' kg CO₂e'"
             icon="leaf"
         />
 
         <x-stat-card
             title="Total Emisi Batch"
-            :value="number_format($bom->total_emission, 4) . ' kg CO₂e'"
+            :value="format_angka($bom->total_emission, 4) . ' kg CO₂e'"
             icon="cloud"
         />
 
@@ -121,7 +121,7 @@
                         </td>
                         <td class="px-6 py-4 text-sm text-slate-700">{{ format_kuantitas($mat->quantity, 4) }} {{ $mat->unit }}</td>
                         <td class="px-6 py-4 text-right font-mono text-sm text-slate-700">Rp {{ number_format($mat->unit_cost, 2, ',', '.') }}</td>
-                        <td class="px-6 py-4 text-right font-mono text-sm font-semibold text-emerald-700">{{ number_format($mat->subtotal_emission, 4) }} kg CO₂e</td>
+                        <td class="px-6 py-4 text-right font-mono text-sm font-semibold text-emerald-700">{{ format_angka($mat->subtotal_emission, 4) }} kg CO₂e</td>
                         <td class="px-6 py-4 text-right font-mono text-sm text-slate-800">Rp {{ number_format($mat->subtotal_cost, 2, ',', '.') }}</td>
                     </tr>
                 @endforeach
@@ -159,7 +159,7 @@
                             {{ $mch->machine->emissionFactor ? $mch->machine->emissionFactor->name . ' (' . number_format($mch->machine->emissionFactor->value_kg_co2e, 4) . ' ' . $mch->machine->emissionFactor->unit . ')' : '—' }}
                         </td>
                         <td class="px-6 py-4 text-right font-mono text-sm text-slate-700">Rp {{ number_format($mch->rate_per_hour, 2, ',', '.') }}</td>
-                        <td class="px-6 py-4 text-right font-mono text-sm font-semibold text-emerald-700">{{ number_format($mch->subtotal_emission, 4) }} kg CO₂e</td>
+                        <td class="px-6 py-4 text-right font-mono text-sm font-semibold text-emerald-700">{{ format_angka($mch->subtotal_emission, 4) }} kg CO₂e</td>
                         <td class="px-6 py-4 text-right font-mono text-sm text-slate-800">Rp {{ number_format($mch->subtotal_cost, 2, ',', '.') }}</td>
                     </tr>
                 @endforeach
@@ -178,7 +178,7 @@
                         @foreach($otherVersions as $version)
                             <li class="flex items-center justify-between py-2">
                                 <a href="{{ route('produksi.bom.show', $version) }}" class="font-mono font-semibold text-brand-800 hover:text-brand-950">{{ $version->version }}</a>
-                                <span class="font-mono text-xs text-emerald-700">{{ number_format($version->emission_per_unit, 4) }} kg CO₂e / unit</span>
+                                <span class="font-mono text-xs text-emerald-700">{{ format_angka($version->emission_per_unit, 4) }} kg CO₂e / unit</span>
                             </li>
                         @endforeach
                     </ul>

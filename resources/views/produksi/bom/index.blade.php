@@ -65,7 +65,7 @@
                         <td class="px-6 py-4 font-mono font-semibold text-brand-900">{{ $bom->version }}</td>
                         <td class="px-6 py-4 text-sm text-slate-700">{{ format_kuantitas($bom->output_qty, 3) }} {{ $bom->product->unit }}</td>
                         <td class="px-6 py-4 font-mono text-sm font-semibold text-emerald-700">
-                            {{ number_format($bom->emission_per_unit, 4) }} kg CO₂e
+                            {{ format_angka($bom->emission_per_unit, 4) }} kg CO₂e
                         </td>
                         <td class="px-6 py-4 font-mono text-sm text-slate-800">
                             Rp {{ number_format($bom->cost_per_unit, 2, ',', '.') }}
