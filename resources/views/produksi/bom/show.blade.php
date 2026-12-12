@@ -117,7 +117,7 @@
                     <tr class="hover:bg-slate-50/70 transition-colors">
                         <td class="px-6 py-4 font-medium text-slate-800">{{ $mat->material_name }}</td>
                         <td class="px-6 py-4 text-xs text-slate-600">
-                            {{ $mat->emissionFactor ? $mat->emissionFactor->name . ' (' . number_format($mat->emissionFactor->value_kg_co2e, 4) . ' ' . $mat->emissionFactor->unit . ')' : '—' }}
+                            {{ $mat->emissionFactor ? $mat->emissionFactor->name . ' (' . format_kuantitas($mat->emissionFactor->value_kg_co2e, 5) . ' ' . $mat->emissionFactor->unit . ')' : '—' }}
                         </td>
                         <td class="px-6 py-4 text-sm text-slate-700">{{ format_kuantitas($mat->quantity, 4) }} {{ $mat->unit }}</td>
                         <td class="px-6 py-4 text-right font-mono text-sm text-slate-700">Rp {{ number_format($mat->unit_cost, 2, ',', '.') }}</td>

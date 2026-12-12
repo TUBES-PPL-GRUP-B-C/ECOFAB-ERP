@@ -31,7 +31,7 @@
 
             <div class="space-y-1">
                 <dt class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Nilai Faktor (kg CO₂e)</dt>
-                <dd class="text-sm font-mono font-semibold text-emerald-700">{{ number_format($factor->value_kg_co2e, 5) }}</dd>
+                <dd class="text-sm font-mono font-semibold text-emerald-700">{{ format_kuantitas($factor->value_kg_co2e, 5) }}</dd>
             </div>
 
             <div class="space-y-1">

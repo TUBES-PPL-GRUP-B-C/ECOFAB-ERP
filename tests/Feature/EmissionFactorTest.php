@@ -121,6 +121,28 @@ class EmissionFactorTest extends TestCase
         $this->assertDatabaseMissing('emission_factors', ['id' => $factor->id]);
     }
 
+    public function test_factor_value_is_displayed_in_indonesian_format(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $factor = EmissionFactor::create([
+            'name' => 'Baja Daur Ulang',
+            'type' => 'material',
+            'unit' => 'kg CO2e/kg',
+            'value_kg_co2e' => 1250.5,
+        ]);
+
+        $this->actingAs($admin)->get('/green/faktor-emisi')
+            ->assertOk()
+            ->assertSee('1.250,5')
+            ->assertDontSee('1,250.50000');
+
+        $this->actingAs($admin)->get("/green/faktor-emisi/{$factor->id}")
+            ->assertOk()
+            ->assertSee('1.250,5');
+    }
+
     public function test_guest_is_redirected_to_login(): void
     {
         $this->get('/green/faktor-emisi')->assertRedirect('/login');

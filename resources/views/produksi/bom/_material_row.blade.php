@@ -10,7 +10,7 @@
             <option value="">-- Tanpa Faktor Emisi --</option>
             @foreach($materialFactors as $ef)
                 <option value="{{ $ef->id }}" @selected((string) ($row['emission_factor_id'] ?? '') === (string) $ef->id)>
-                    {{ $ef->name }} ({{ number_format($ef->value_kg_co2e, 4) }} {{ $ef->unit }})
+                    {{ $ef->name }} ({{ format_kuantitas($ef->value_kg_co2e, 5) }} {{ $ef->unit }})
                 </option>
             @endforeach
         </select>

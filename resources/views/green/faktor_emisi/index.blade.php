@@ -76,7 +76,7 @@
                                 {{ ucfirst($factor->type) }}
                             </x-badge>
                         </td>
-                        <td class="px-6 py-4 font-mono text-sm text-slate-700">{{ number_format($factor->value_kg_co2e, 5) }}</td>
+                        <td class="px-6 py-4 font-mono text-sm text-slate-700">{{ format_kuantitas($factor->value_kg_co2e, 5) }}</td>
                         <td class="px-6 py-4 text-slate-600 text-xs">{{ $factor->unit }}</td>
                         <td class="px-6 py-4 text-slate-500 text-xs">
                             {{ $factor->source ?: '—' }}
