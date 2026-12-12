@@ -41,7 +41,20 @@
             <div class="flex justify-between items-center pt-4 border-t border-slate-100">
                 @if($receipt->status === 'received')
                     @can('gudang.delete')
-                        <button type="button" onclick="if(confirm('Batalkan dokumen GRN ini? Saldo stok yang telah diterima akan ditarik kembali.')) document.getElementById('cancel-grn-form').submit();" class="text-xs font-semibold text-rose-600 hover:text-rose-800">
+                        <button
+                            type="button"
+                            x-data
+                            x-on:click="$dispatch('open-confirm-modal', {
+                                title: 'Verifikasi Pembatalan GRN',
+                                message: 'Batalkan dokumen {{ addslashes($receipt->grn_number) }} dan tarik kembali stok yang diterima?',
+                                detail: 'StockService akan mengurangi saldo stok di gudang penerima dan mencatat log pembatalan GRN_CANCEL.',
+                                confirmText: 'Lanjutkan Batalkan',
+                                cancelText: 'Batal',
+                                variant: 'danger',
+                                formId: 'cancel-grn-form'
+                            })"
+                            class="text-xs font-semibold text-rose-600 hover:text-rose-800"
+                        >
                             Batalkan GRN & Kembalikan Stok
                         </button>
                     @else
@@ -67,4 +80,6 @@
         </form>
     </x-card>
 </div>
+
+@include('gudang.partials.confirm-modal')
 @endsection

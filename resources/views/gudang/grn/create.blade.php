@@ -14,7 +14,7 @@
     </x-page-header>
 
     <x-card title="Form Dokumen Penerimaan">
-        <form action="{{ route('gudang.grn.store') }}" method="POST" class="space-y-6">
+        <form id="grn-create-form" action="{{ route('gudang.grn.store') }}" method="POST" class="space-y-6">
             @csrf
 
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -109,13 +109,28 @@
                 <a href="{{ route('gudang.grn.index') }}" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                     Batal
                 </a>
-                <button type="submit" class="rounded-lg bg-brand-800 px-5 py-2 text-sm font-semibold text-white hover:bg-brand-900">
+                <button
+                    type="button"
+                    x-data
+                    x-on:click="$dispatch('open-confirm-modal', {
+                        title: 'Verifikasi Penerimaan Barang (GRN)',
+                        message: 'Pastikan gudang tujuan, daftar material, dan kuantitas sudah sesuai surat jalan fisik.',
+                        detail: 'Stok gudang tujuan akan langsung bertambah otomatis melalui StockService dan tercatat permanen di log mutasi.',
+                        confirmText: 'Lanjutkan Simpan',
+                        cancelText: 'Batal',
+                        variant: 'primary',
+                        formId: 'grn-create-form'
+                    })"
+                    class="rounded-lg bg-brand-800 px-5 py-2 text-sm font-semibold text-white hover:bg-brand-900"
+                >
                     Simpan Penerimaan Barang
                 </button>
             </div>
         </form>
     </x-card>
 </div>
+
+@include('gudang.partials.confirm-modal')
 
 <script>
     let idx = 1;
