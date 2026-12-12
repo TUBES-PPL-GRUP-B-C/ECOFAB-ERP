@@ -49,6 +49,7 @@ class RbacPermissionTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee('Manajemen Pengguna & Peran');
         $response->assertSee('admin@ecofab.local');
+        $response->assertSee('ADMIN');
     }
 
     public function test_non_admin_cannot_access_user_management(): void
