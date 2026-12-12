@@ -39,7 +39,7 @@
         ],
     };
 
-    $displayLabel = $label ?? $slot->isNotEmpty() ? $slot : $config['defaultLabel'];
+    $displayLabel = $label ?? ($slot->isNotEmpty() ? $slot : $config['defaultLabel']);
 @endphp
 
 <span {{ $attributes->merge(['class' => 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ' . $config['class']]) }}>
