@@ -7,7 +7,10 @@ use App\Models\Customer;
 use App\Models\Department;
 use App\Models\EmissionFactor;
 use App\Models\Employee;
+use App\Models\GreenBom;
+use App\Models\Machine;
 use App\Models\Material;
+use App\Models\Product;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\Supplier;
@@ -18,7 +21,10 @@ use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DepartmentSeeder;
 use Database\Seeders\EmissionFactorSeeder;
 use Database\Seeders\EmployeeSeeder;
+use Database\Seeders\GreenBomSeeder;
+use Database\Seeders\MachineSeeder;
 use Database\Seeders\MaterialSeeder;
+use Database\Seeders\ProductSeeder;
 use Database\Seeders\PurchaseOrderSeeder;
 use Database\Seeders\RolePermissionSeeder;
 use Database\Seeders\SupplierSeeder;
@@ -168,13 +174,49 @@ class SeederTest extends TestCase
         $this->assertSame(6, Department::count());
         $this->assertSame(8, Employee::count());
         $this->assertSame(40, Attendance::count());
-        $this->assertSame(5, EmissionFactor::count());
+        $this->assertSame(6, EmissionFactor::count());
         $this->assertSame(3, Warehouse::count());
         $this->assertSame(5, Material::count());
         $this->assertSame(5, Supplier::count());
         $this->assertSame(4, PurchaseOrder::count());
         $this->assertSame(6, PurchaseOrderItem::count());
         $this->assertSame(5, Customer::count());
+        $this->assertSame(3, Product::count());
+        $this->assertSame(3, Machine::count());
+        $this->assertSame(4, GreenBom::count());
+    }
+
+    public function test_green_manufacturing_seeders_create_calculated_green_boms(): void
+    {
+        $this->seed([
+            RolePermissionSeeder::class,
+            UserSeeder::class,
+            EmissionFactorSeeder::class,
+            ProductSeeder::class,
+            MachineSeeder::class,
+            GreenBomSeeder::class,
+        ]);
+
+        $electricity = EmissionFactor::where('type', EmissionFactor::TYPE_ELECTRICITY)->firstOrFail();
+        $this->assertSame('kg CO2e/kWh', $electricity->unit);
+        $this->assertSame(3, Machine::where('emission_factor_id', $electricity->id)->count());
+
+        $chair = Product::where('sku', 'PRD-KRS-ROTAN')->firstOrFail();
+        $this->assertEqualsCanonicalizing(['v1.0', 'v1.1'], $chair->greenBoms()->pluck('version')->all());
+
+        // Rotan 6×2.1 + Jati 8×0.45 + Lem 0.5×1.25 + Gergaji 2×3.5×0.87 + Amplas 1.5×0.75×0.87
+        $bom = $chair->greenBoms()->where('version', 'v1.0')->firstOrFail();
+        $this->assertEqualsWithDelta(23.8938, (float) $bom->total_emission, 0.0001);
+        $this->assertEqualsWithDelta(855000, (float) $bom->total_cost, 0.01);
+        $this->assertCount(3, $bom->materials);
+        $this->assertCount(2, $bom->machines);
+
+        $this->actingAs(User::where('email', 'produksi@ecofab.local')->firstOrFail())
+            ->get('/produksi/bom/create')
+            ->assertOk()
+            ->assertSee('Kursi Rotan Ramah Lingkungan')
+            ->assertSee('Meja Kopi Jati FSC')
+            ->assertSee('Rak Buku Bambu Laminasi');
     }
 
     public function test_purchase_order_seeder_skips_gracefully_when_materials_are_absent(): void

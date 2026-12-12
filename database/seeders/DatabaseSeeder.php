@@ -27,6 +27,9 @@ class DatabaseSeeder extends Seeder
             SupplierSeeder::class => ['suppliers'],
             PurchaseOrderSeeder::class => ['suppliers', 'materials', 'purchase_orders', 'purchase_order_items'],
             CustomerSeeder::class => ['customers'],
+            ProductSeeder::class => ['products'],
+            MachineSeeder::class => ['emission_factors', 'machines'],
+            GreenBomSeeder::class => ['products', 'machines', 'emission_factors', 'green_boms', 'green_bom_materials', 'green_bom_machines'],
         ];
 
         foreach ($seeders as $seederClass => $requiredTables) {
