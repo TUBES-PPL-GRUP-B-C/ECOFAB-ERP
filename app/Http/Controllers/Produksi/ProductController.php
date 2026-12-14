@@ -30,7 +30,14 @@ class ProductController extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        return view('produksi.produk.index', compact('products'));
+        $categories = Product::query()
+            ->whereNotNull('category')
+            ->where('category', '!=', '')
+            ->distinct()
+            ->orderBy('category')
+            ->pluck('category');
+
+        return view('produksi.produk.index', compact('products', 'categories'));
     }
 
     public function create(): View

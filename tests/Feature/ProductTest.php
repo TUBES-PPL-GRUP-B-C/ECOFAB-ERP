@@ -48,6 +48,23 @@ class ProductTest extends TestCase
             ->assertDontSee('Kursi Rotan');
     }
 
+    public function test_product_list_offers_existing_categories_as_filter_options(): void
+    {
+        $user = User::factory()->create();
+        $user->assignRole('produksi');
+
+        Product::create(['sku' => 'PRD-A', 'name' => 'Kursi', 'category' => 'Furnitur', 'unit' => 'pcs', 'selling_price' => 0]);
+        Product::create(['sku' => 'PRD-B', 'name' => 'Meja', 'category' => 'Furnitur', 'unit' => 'pcs', 'selling_price' => 0]);
+        Product::create(['sku' => 'PRD-C', 'name' => 'Tas', 'category' => 'Aksesori', 'unit' => 'pcs', 'selling_price' => 0]);
+        Product::create(['sku' => 'PRD-D', 'name' => 'Tanpa Kategori', 'unit' => 'pcs', 'selling_price' => 0]);
+
+        $this->actingAs($user)->get('/produksi/produk?category=Aksesori')
+            ->assertOk()
+            ->assertSee('Semua Kategori')
+            ->assertSeeInOrder(['<option value="Aksesori" selected', '<option value="Furnitur"'], false)
+            ->assertViewHas('categories', fn ($categories) => $categories->all() === ['Aksesori', 'Furnitur']);
+    }
+
     public function test_guest_and_unauthorized_roles_cannot_manage_products(): void
     {
         $product = Product::create(['sku' => 'PRD-AUTH', 'name' => 'Rak Bambu', 'unit' => 'pcs', 'selling_price' => 0]);
