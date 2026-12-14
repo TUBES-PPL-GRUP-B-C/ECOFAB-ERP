@@ -28,6 +28,8 @@ class DatabaseSeeder extends Seeder
             PurchaseOrderSeeder::class => ['suppliers', 'materials', 'purchase_orders', 'purchase_order_items'],
             CustomerSeeder::class => ['customers'],
             ProductSeeder::class => ['products'],
+            SalesOrderSeeder::class => ['customers', 'sales_orders', 'sales_order_items'],
+            DeliveryInvoiceSeeder::class => ['sales_orders', 'deliveries', 'invoices'],
             MachineSeeder::class => ['emission_factors', 'machines'],
             GreenBomSeeder::class => ['products', 'machines', 'emission_factors', 'green_boms', 'green_bom_materials', 'green_bom_machines'],
         ];

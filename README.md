@@ -22,7 +22,7 @@ Proyek ini mendukung pencapaian **SDG 12: Konsumsi dan Produksi yang Bertanggung
 
 ---
 
-## 🚀 Panduan Setup Proyek (Dari Nol)
+##  Panduan Setup Proyek (Dari Nol)
 
 ### 1. Prasyarat Sistem
 - PHP >= 8.2 (ekstensi: `pdo_mysql`, `openssl`, `mbstring`, `gd`, `bcmath`)
@@ -83,7 +83,7 @@ Akses sistem di peramban: `http://127.0.0.1:8000` (atau `http://localhost:8000`)
 
 ---
 
-## 🔑 Akun Uji Coba Pengguna (Local/Demo)
+##  Akun Uji Coba Pengguna (Local/Demo)
 
 Semua akun dummy awal menggunakan kata sandi: **`password123`**
 
@@ -100,7 +100,7 @@ Semua akun dummy awal menggunakan kata sandi: **`password123`**
 
 ---
 
-## 📂 Struktur Modular Aplikasi
+##  Struktur Modular Aplikasi
 
 Agar 7 anggota tim dapat bekerja paralel tanpa bentrok (*merge conflicts*):
 
@@ -158,7 +158,7 @@ resources/views/
 
 ---
 
-## 💡 Panduan Menambah Fitur Baru bagi Anggota Tim
+##  Panduan Menambah Fitur Baru bagi Anggota Tim
 
 1. **Buat Controller:** Buat controller di folder modul Anda, misalnya `app/Http/Controllers/Gudang/MaterialController.php`.
 2. **Definisikan Rute:** Tambahkan rute di file modul Anda pada `routes/modules/{modul}.php` (misal `routes/modules/gudang.php`). Anda **tidak perlu** mengedit `routes/web.php`.
@@ -187,7 +187,7 @@ resources/views/
 
 ---
 
-## 🧪 Pengujian & Standar Kode
+##  Pengujian & Standar Kode
 
 ```bash
 # Menjalankan seluruh pengujian (Feature & Unit)
