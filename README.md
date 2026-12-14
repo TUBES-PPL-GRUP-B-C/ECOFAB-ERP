@@ -77,7 +77,7 @@ Akses sistem di peramban: `http://127.0.0.1:8000` (atau `http://localhost:8000`)
 
 1. **Login & RBAC (`FR-01`, `FR-02`):** Masuk sebagai `admin@ecofab.local` (`password123`), lihat ringkasan emisi & stok kritis di `/dashboard`, dan uji tombol **Simulasi Peran**.
 2. **Pengadaan → Gudang (`FR-07`, `FR-08`, `FR-11`):** Buat & setujui PO di `/pembelian/po`, lalu terima barang di `/gudang/grn` untuk melihat saldo stok gudang bertambah otomatis.
-3. **Green BoM → Work Order (`FR-15`–`FR-18`, `FR-22`):** Lihat perhitungan emisi pada `/produksi/bom`, jalankan Work Order di `/produksi/wo` (*Mulai* → *Selesai*) hingga emisi aktual dan catatan limbah tercatat otomatis.
+3. **Green BoM → Work Order (`FR-12`–`FR-18`, `FR-22`):** Data contoh Faktor Emisi, Mesin, Produk, dan Green BoM tersedia setelah `php artisan migrate --seed` (rincian di `docs/verification/fr-12-16.md`). Lihat perhitungan emisi pada `/produksi/bom`, jalankan Work Order di `/produksi/wo` (*Mulai* → *Selesai*) hingga emisi aktual dan catatan limbah tercatat otomatis.
 4. **Bursa Limbah Publik (`FR-23`–`FR-25`):** Publikasikan limbah di `/bursa/listing`, buka `/bursa/katalog` tanpa login untuk mencari & memesan limbah, lalu setujui pesanan di `/bursa/order` agar stok listing otomatis berkurang.
 5. **Penjualan & Eco-Passport (`FR-20`, `FR-21`, `FR-26`, `FR-27`):** Buat Sales Order & Pengiriman (+ cetak Invoice PDF) di `/penjualan`, lalu terbitkan Eco-Passport di `/passport` dan pindai halaman publiknya di `/passport/{kode}`.
 
@@ -115,7 +115,7 @@ app/
 │   ├── Gudang/                   # Controller modul Gudang (Gudang, Material, Mutasi, GRN)
 │   ├── Produksi/                 # Controller modul Manufaktur (Mesin, Produk, BoM, WO, Limbah)
 │   ├── Penjualan/                # Controller modul Penjualan (Customer, SO, Surat Jalan)
-│   ├── Green/                    # Controller Faktor Emisi (FaktorEmisiController)
+│   ├── Green/                    # Controller Faktor Emisi (EmissionFactorController)
 │   ├── Bursa/                    # Controller Listing & Order Bursa Limbah
 │   ├── Passport/                 # Controller Eco-Passport internal
 │   └── Public/                   # Controller Katalog Publik & QR Scan publik
@@ -123,6 +123,7 @@ app/
 │   └── User.php                  # Model Pengguna dengan trait Spatie HasRoles & helper peran
 ├── Services/                     # Service Layer bersama
 │   ├── CarbonCalculatorService.php # Satu-satunya rumus kalkulasi emisi & biaya
+│   ├── GreenBomService.php       # Simpan, versi, kunci, & hitung ulang Green BoM
 │   ├── StockService.php          # Logika pergerakan stok gudang & anti stok minus
 │   ├── WasteMarketService.php    # Siklus limbah produksi & pesanan bursa
 │   ├── EcoPassportService.php    # Pembuatan kode unik, QR Code, dan data rantai pasok
@@ -178,6 +179,7 @@ resources/views/
 4. **Helper Angka Indonesia:** Gunakan helper global di view atau controller:
    - `format_angka(12480)` &rarr; `12.480`
    - `format_angka(4.2, 1)` &rarr; `4,2`
+   - `format_kuantitas(4.000, 3)` &rarr; `4` (tanpa nol desimal berlebih, untuk jumlah/jam/daya)
    - `format_rupiah(4250000)` &rarr; `Rp 4.250.000`
    - `format_emisi(12480)` &rarr; `12.480,0 kg CO₂e`
    - `format_tanggal($record->created_at)` &rarr; `01 Nov 2026`
