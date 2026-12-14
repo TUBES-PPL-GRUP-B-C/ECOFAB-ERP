@@ -46,22 +46,40 @@ Pastikan basis data `ecofab` telah dibuat di MySQL:
 CREATE DATABASE IF NOT EXISTS ecofab CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-Jalankan perintah generate key dan migrasi + seeding awal:
+Jalankan perintah generate key, migrasi, seeding lengkap, dan build aset frontend:
 ```bash
 php artisan key:generate
 php artisan migrate:fresh --seed
+npm run build
 ```
 
 ### 4. Menjalankan Server Pengembangan
-Jalankan server aplikasi dan Vite (bisa di dua terminal terpisah):
+Jalankan server aplikasi:
 ```bash
-# Terminal 1: Backend
 php artisan serve
-
-# Terminal 2: Vite compiler
-npm run dev
 ```
-Akses sistem di peramban: `http://localhost:8000`
+Akses sistem di peramban: `http://127.0.0.1:8000` (atau `http://localhost:8000`).
+
+---
+
+## ✅ Cakupan Modul & Fitur Selesai (`FR-01` s.d. `FR-28`)
+
+- **Fondasi & Dashboard:** Autentikasi, 6 peran RBAC Spatie & kelola pengguna (`FR-01`), Dashboard ringkasan emisi, stok kritis, WO aktif, & tren limbah (`FR-02`), serta trait pencarian/filter & paginasi bersama (`FR-28`).
+- **HR & Organisasi:** CRUD Departemen (`FR-03`), Karyawan (`FR-04`), dan Absensi beserta rekap bulanan (`FR-05`).
+- **Pengadaan & Gudang:** CRUD Supplier (`FR-06`), Purchase Order master-detail + approval (`FR-07`), Penerimaan Barang / GRN (`FR-08`), Gudang (`FR-09`), Material Sirkular (`FR-10`), serta Mutasi Stok & log audit anti-minus (`FR-11`).
+- **Manufaktur Sirkular:** Faktor Emisi (`FR-12`), Mesin (`FR-13`), Produk Jadi (`FR-14`), Green BoM master-detail (`FR-15`) dengan `CarbonCalculatorService` (`FR-16`), Work Order (`FR-17`), dan penyelesaian WO otomatis (`FR-18`).
+- **Penjualan & Komersial:** CRUD Customer (`FR-19`), Sales Order master-detail (`FR-20`), serta Pengiriman & cetak Invoice PDF (`FR-21`).
+- **Bursa Limbah & Eco-Passport:** Limbah Produksi (`FR-22`), Listing Bursa Internal (`FR-23`), Katalog Publik tanpa login (`FR-24`), Order Limbah & approval (`FR-25`), manajemen Eco-Passport + QR Code (`FR-26`), dan halaman pindai publik mobile-first tanpa kebocoran biaya internal (`FR-27`).
+
+---
+
+## 🎯 Panduan Singkat Demo End-to-End (UAT)
+
+1. **Login & RBAC (`FR-01`, `FR-02`):** Masuk sebagai `admin@ecofab.local` (`password123`), lihat ringkasan emisi & stok kritis di `/dashboard`, dan uji tombol **Simulasi Peran**.
+2. **Pengadaan → Gudang (`FR-07`, `FR-08`, `FR-11`):** Buat & setujui PO di `/pembelian/po`, lalu terima barang di `/gudang/grn` untuk melihat saldo stok gudang bertambah otomatis.
+3. **Green BoM → Work Order (`FR-15`–`FR-18`, `FR-22`):** Lihat perhitungan emisi pada `/produksi/bom`, jalankan Work Order di `/produksi/wo` (*Mulai* → *Selesai*) hingga emisi aktual dan catatan limbah tercatat otomatis.
+4. **Bursa Limbah Publik (`FR-23`–`FR-25`):** Publikasikan limbah di `/bursa/listing`, buka `/bursa/katalog` tanpa login untuk mencari & memesan limbah, lalu setujui pesanan di `/bursa/order` agar stok listing otomatis berkurang.
+5. **Penjualan & Eco-Passport (`FR-20`, `FR-21`, `FR-26`, `FR-27`):** Buat Sales Order & Pengiriman (+ cetak Invoice PDF) di `/penjualan`, lalu terbitkan Eco-Passport di `/passport` dan pindai halaman publiknya di `/passport/{kode}`.
 
 ---
 
