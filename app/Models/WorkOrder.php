@@ -51,6 +51,16 @@ class WorkOrder extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    public function product(): BelongsTo
+    {
+        return $this->belongsTo(Product::class);
+    }
+
+    public function bom(): BelongsTo
+    {
+        return $this->belongsTo(GreenBom::class, 'bom_id');
+    }
+
     public function materials(): HasMany
     {
         return $this->hasMany(WorkOrderMaterial::class);

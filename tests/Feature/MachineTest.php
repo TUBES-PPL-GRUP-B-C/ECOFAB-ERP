@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\EmissionFactor;
+use App\Models\GreenBom;
 use App\Models\Machine;
+use App\Models\Product;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -75,6 +77,41 @@ class MachineTest extends TestCase
         $this->assertDatabaseMissing('machines', ['id' => $machine->id]);
     }
 
+    public function test_machine_power_and_factor_are_displayed_in_indonesian_format(): void
+    {
+        $user = User::factory()->create();
+        $user->assignRole('produksi');
+
+        $factor = EmissionFactor::create([
+            'name' => 'Listrik PLN',
+            'type' => 'electricity',
+            'unit' => 'kg CO2e/kWh',
+            'value_kg_co2e' => 0.87,
+        ]);
+        $machine = Machine::create([
+            'code' => 'MSN-FMT',
+            'name' => 'Mesin Amplas',
+            'power_kw' => 1250.75,
+            'power_unit' => 'kW',
+            'emission_factor_id' => $factor->id,
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($user)->get('/produksi/mesin')
+            ->assertOk()
+            ->assertSee('1.250,75 kW')
+            ->assertSee('Listrik PLN (0,87 kg CO2e/kWh)', false)
+            ->assertDontSee('1,250.75');
+
+        $this->actingAs($user)->get("/produksi/mesin/{$machine->id}")
+            ->assertOk()
+            ->assertSee('1.250,75 kW');
+
+        $this->actingAs($user)->get('/produksi/mesin/create')
+            ->assertOk()
+            ->assertSee('Listrik PLN (0,87 kg CO2e/kWh)', false);
+    }
+
     public function test_guest_and_unauthorized_access(): void
     {
         $this->get('/produksi/mesin')->assertRedirect('/login');
@@ -82,5 +119,66 @@ class MachineTest extends TestCase
         $user = User::factory()->create();
         $user->assignRole('penjualan');
         $this->actingAs($user)->get('/produksi/mesin')->assertForbidden();
+    }
+
+    public function test_machine_requires_electricity_factor_and_kw_unit(): void
+    {
+        $materialFactor = EmissionFactor::create([
+            'name' => 'Kapas',
+            'type' => 'material',
+            'unit' => 'kg CO2e/kg',
+            'value_kg_co2e' => 1.25,
+        ]);
+
+        $this->actingAs($this->produksiUser())->post('/produksi/mesin', [
+            'code' => 'MSN-X',
+            'name' => 'Mesin salah input',
+            'power_kw' => 3,
+            'power_unit' => 'W',
+            'emission_factor_id' => $materialFactor->id,
+            'status' => 'active',
+        ])->assertSessionHasErrors(['power_unit', 'emission_factor_id']);
+
+        $this->assertDatabaseMissing('machines', ['code' => 'MSN-X']);
+    }
+
+    public function test_invalid_machine_input_and_duplicate_code_are_rejected(): void
+    {
+        $user = $this->produksiUser();
+        Machine::create(['code' => 'MSN-DUP', 'name' => 'Asli', 'power_kw' => 1, 'power_unit' => 'kW', 'status' => 'active']);
+
+        $this->actingAs($user)->post('/produksi/mesin', [
+            'code' => 'MSN-DUP',
+            'name' => '',
+            'power_kw' => -5,
+            'power_unit' => 'kW',
+            'status' => 'rusak',
+        ])->assertSessionHasErrors(['code', 'name', 'power_kw', 'status']);
+
+        $this->assertDatabaseCount('machines', 1);
+    }
+
+    public function test_machine_used_in_green_bom_cannot_be_deleted(): void
+    {
+        $machine = Machine::create(['code' => 'MSN-BOM', 'name' => 'Mesin BoM', 'power_kw' => 2, 'power_unit' => 'kW', 'status' => 'active']);
+        $product = Product::create(['sku' => 'PRD-M', 'name' => 'Produk uji', 'unit' => 'pcs', 'selling_price' => 0]);
+        $bom = GreenBom::create(['product_id' => $product->id, 'version' => 'v1', 'output_qty' => 1]);
+        $bom->machines()->create(['machine_id' => $machine->id, 'hours' => 1.5, 'power_kw' => 2]);
+
+        $this->actingAs($this->produksiUser())
+            ->delete("/produksi/mesin/{$machine->id}")
+            ->assertRedirect('/produksi/mesin')
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseHas('machines', ['id' => $machine->id]);
+        $this->assertDatabaseHas('green_bom_machines', ['machine_id' => $machine->id]);
+    }
+
+    private function produksiUser(): User
+    {
+        $user = User::factory()->create();
+        $user->assignRole('produksi');
+
+        return $user;
     }
 }

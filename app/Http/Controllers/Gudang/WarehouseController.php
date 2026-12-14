@@ -3,7 +3,11 @@
 namespace App\Http\Controllers\Gudang;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Gudang\StoreWarehouseRequest;
+use App\Http\Requests\Gudang\UpdateWarehouseRequest;
+use App\Models\StockMovement;
 use App\Models\Warehouse;
+use App\Services\WarehouseReportService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -29,19 +33,9 @@ class WarehouseController extends Controller
         return view('gudang.gudang.create');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreWarehouseRequest $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'code'     => ['required', 'string', 'max:20', 'unique:warehouses,code'],
-            'name'     => ['required', 'string', 'max:100'],
-            'address'  => ['nullable', 'string'],
-            'capacity' => ['nullable', 'numeric', 'min:0'],
-            'status'   => ['required', 'in:active,inactive'],
-        ], [
-            'code.required' => 'Kode gudang wajib diisi.',
-            'code.unique'   => 'Kode gudang sudah digunakan.',
-            'name.required' => 'Nama gudang wajib diisi.',
-        ]);
+        $validated = $request->validated();
 
         Warehouse::create($validated);
 
@@ -49,11 +43,20 @@ class WarehouseController extends Controller
             ->with('success', "Gudang '{$validated['name']}' berhasil ditambahkan.");
     }
 
-    public function show(int $id): View
+    public function show(int $id, WarehouseReportService $reportService): View
     {
         $warehouse = Warehouse::with(['materialStocks.material'])->findOrFail($id);
+        $summary = $reportService->getWarehouseSummary($warehouse);
+        $recentMovements = StockMovement::with(['material', 'fromWarehouse', 'toWarehouse'])
+            ->where(function ($q) use ($warehouse) {
+                $q->where('from_warehouse_id', $warehouse->id)
+                    ->orWhere('to_warehouse_id', $warehouse->id);
+            })
+            ->latest('movement_date')
+            ->limit(10)
+            ->get();
 
-        return view('gudang.gudang.show', compact('warehouse'));
+        return view('gudang.gudang.show', compact('warehouse', 'summary', 'recentMovements'));
     }
 
     public function edit(int $id): View
@@ -63,19 +66,10 @@ class WarehouseController extends Controller
         return view('gudang.gudang.edit', compact('warehouse'));
     }
 
-    public function update(Request $request, int $id): RedirectResponse
+    public function update(UpdateWarehouseRequest $request, int $id): RedirectResponse
     {
         $warehouse = Warehouse::findOrFail($id);
-
-        $validated = $request->validate([
-            'code'     => ['required', 'string', 'max:20', 'unique:warehouses,code,' . $warehouse->id],
-            'name'     => ['required', 'string', 'max:100'],
-            'address'  => ['nullable', 'string'],
-            'capacity' => ['nullable', 'numeric', 'min:0'],
-            'status'   => ['required', 'in:active,inactive'],
-        ]);
-
-        $warehouse->update($validated);
+        $warehouse->update($request->validated());
 
         return redirect()->route('gudang.gudang.index')
             ->with('success', "Data gudang '{$warehouse->name}' berhasil diperbarui.");

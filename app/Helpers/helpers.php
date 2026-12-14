@@ -21,6 +21,27 @@ if (!function_exists('format_angka')) {
     }
 }
 
+if (!function_exists('format_kuantitas')) {
+    /**
+     * Format kuantitas Indonesia tanpa nol desimal berlebih
+     * (contoh: 4.000 -> "4", 2.500 -> "2,5", 1234.5 -> "1.234,5").
+     */
+    function format_kuantitas(float|int|string|null $nilai, int $maksDesimal = 4): string
+    {
+        if ($nilai === null || $nilai === '') {
+            return '0';
+        }
+
+        $formatted = number_format((float) $nilai, $maksDesimal, ',', '.');
+
+        if ($maksDesimal > 0) {
+            $formatted = rtrim(rtrim($formatted, '0'), ',');
+        }
+
+        return $formatted === '-0' ? '0' : $formatted;
+    }
+}
+
 if (!function_exists('format_rupiah')) {
     /**
      * Format mata uang Rupiah (contoh: Rp 4.250.000).

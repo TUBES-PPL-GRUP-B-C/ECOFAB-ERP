@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Bursa\PublicWasteCatalogController;
 use App\Http\Controllers\Bursa\WasteOrderController;
+use App\Http\Controllers\Public\PublicEcoPassportController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -22,7 +23,5 @@ Route::post('/bursa/order', [WasteOrderController::class, 'store'])->middleware(
 Route::get('/bursa/order/received', [WasteOrderController::class, 'success'])->name('public.bursa.order.success');
 
 Route::prefix('passport')->name('public.passport.')->group(function () {
-    Route::get('/{kode}', function ($kode) {
-        return view('public.passport_scan', compact('kode'));
-    })->name('show');
+    Route::get('/{kode}', PublicEcoPassportController::class)->name('show');
 });

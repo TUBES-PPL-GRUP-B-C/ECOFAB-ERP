@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Gudang;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Gudang\StoreGoodsReceiptRequest;
 use App\Models\GoodsReceipt;
 use App\Models\Material;
 use App\Models\Warehouse;
@@ -28,12 +29,14 @@ class GoodsReceiptController extends Controller
 
         $receipts = GoodsReceipt::search($request->cari, $searchColumns)
             ->filter($request->only(['status', 'warehouse_id']))
-            ->with(['warehouse', 'items.material'])
+            ->with(['warehouse', 'items.material', 'receiver'])
             ->latest('received_date')
             ->paginate(15)
             ->withQueryString();
 
-        return view('gudang.grn.index', compact('receipts'));
+        $warehouses = Warehouse::orderBy('name')->get(['id', 'name']);
+
+        return view('gudang.grn.index', compact('receipts', 'warehouses'));
     }
 
     public function create(): View
@@ -44,19 +47,9 @@ class GoodsReceiptController extends Controller
         return view('gudang.grn.create', compact('warehouses', 'materials'));
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreGoodsReceiptRequest $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'grn_number'          => ['required', 'string', 'max:30', 'unique:goods_receipts,grn_number'],
-            'warehouse_id'        => ['required', 'exists:warehouses,id'],
-            'received_date'       => ['required', 'date'],
-            'purchase_order_id'   => ['nullable', 'integer'],
-            'notes'               => ['nullable', 'string', 'max:500'],
-            'items'               => ['required', 'array', 'min:1'],
-            'items.*.material_id' => ['required', 'exists:materials,id'],
-            'items.*.qty_received' => ['required', 'numeric', 'min:0.01'],
-            'items.*.notes'       => ['nullable', 'string', 'max:255'],
-        ]);
+        $validated = $request->validated();
 
         try {
             DB::transaction(function () use ($validated) {
@@ -98,9 +91,16 @@ class GoodsReceiptController extends Controller
 
     public function show(int $id): View
     {
-        $receipt = GoodsReceipt::with(['warehouse', 'items.material'])->findOrFail($id);
+        $receipt = GoodsReceipt::with(['warehouse', 'items.material', 'receiver'])->findOrFail($id);
 
         return view('gudang.grn.show', compact('receipt'));
+    }
+
+    public function print(int $id): View
+    {
+        $receipt = GoodsReceipt::with(['warehouse', 'items.material', 'receiver'])->findOrFail($id);
+
+        return view('gudang.grn.print', compact('receipt'));
     }
 
     public function edit(int $id): View
@@ -128,6 +128,10 @@ class GoodsReceiptController extends Controller
     public function destroy(int $id): RedirectResponse
     {
         $receipt = GoodsReceipt::with('items')->findOrFail($id);
+
+        if ($receipt->status === 'cancelled') {
+            return back()->with('error', "Dokumen GRN {$receipt->grn_number} sudah dibatalkan sebelumnya.");
+        }
 
         try {
             DB::transaction(function () use ($receipt) {

@@ -50,6 +50,14 @@ class EmissionFactorSeeder extends Seeder
                 'source' => 'INBAR Bamboo Emission Factor',
                 'year' => 2023,
             ],
+            [
+                'name' => 'Listrik PLN Jawa-Madura-Bali',
+                'type' => EmissionFactor::TYPE_ELECTRICITY,
+                'unit' => 'kg CO2e/kWh',
+                'value_kg_co2e' => 0.87000,
+                'source' => 'Nilai contoh demo, rujuk faktor emisi grid Jamali Ditjen Ketenagalistrikan ESDM',
+                'year' => 2023,
+            ],
         ];
 
         foreach ($factors as $factor) {

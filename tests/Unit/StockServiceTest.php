@@ -115,4 +115,28 @@ class StockServiceTest extends TestCase
             'qty' => 15.0,
         ]);
     }
+
+    public function test_cannot_transfer_to_same_warehouse(): void
+    {
+        $this->stockService->addStock($this->material->id, $this->warehouseA->id, 50.0);
+
+        $this->expectException(Exception::class);
+        $this->expectExceptionMessageMatches('/tidak boleh sama/i');
+
+        $this->stockService->transferStock(
+            materialId: $this->material->id,
+            fromWarehouseId: $this->warehouseA->id,
+            toWarehouseId: $this->warehouseA->id,
+            qty: 10.0
+        );
+    }
+
+    public function test_check_stock_returns_accurate_availability(): void
+    {
+        $this->stockService->addStock($this->material->id, $this->warehouseA->id, 30.0);
+
+        $this->assertTrue($this->stockService->checkStock($this->warehouseA->id, $this->material->id, 30.0));
+        $this->assertFalse($this->stockService->checkStock($this->warehouseA->id, $this->material->id, 30.5));
+        $this->assertFalse($this->stockService->checkStock($this->warehouseA->id, $this->material->id, 0.0));
+    }
 }

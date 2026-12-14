@@ -51,6 +51,28 @@
     @endforeach
 
     <div class="space-y-1.5 sm:col-span-2">
+        <label for="bom_id" class="block text-xs font-semibold text-slate-700">Resep Green BoM (FR-15)</label>
+        <select
+            id="bom_id"
+            name="bom_id"
+            aria-invalid="{{ $errors->has('bom_id') ? 'true' : 'false' }}"
+            aria-describedby="bom_id-help{{ $errors->has('bom_id') ? ' bom_id-error' : '' }}"
+            class="w-full rounded-lg border bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 {{ $errors->has('bom_id') ? 'border-rose-500' : 'border-slate-300' }}"
+        >
+            <option value="">-- Pilih Resep Green BoM (Opsional untuk Draft) --</option>
+            @foreach ($boms ?? [] as $bom)
+                <option value="{{ $bom->id }}" @selected((string) old('bom_id', $workOrder->bom_id) === (string) $bom->id)>
+                    {{ $bom->product?->name ?? 'Produk' }} — {{ $bom->version }} (Output: {{ number_format((float) $bom->output_qty, 2, ',', '.') }} {{ $bom->product?->unit ?? 'unit' }})
+                </option>
+            @endforeach
+        </select>
+        <p id="bom_id-help" class="text-xs text-slate-500">Wajib dipilih sebelum Work Order dapat dimulai untuk memverifikasi resep dan stok bahan baku.</p>
+        @error('bom_id')
+            <p id="bom_id-error" class="text-xs font-medium text-rose-600">{{ $message }}</p>
+        @enderror
+    </div>
+
+    <div class="space-y-1.5 sm:col-span-2">
         <label for="notes" class="block text-xs font-semibold text-slate-700">Catatan</label>
         <textarea
             id="notes"

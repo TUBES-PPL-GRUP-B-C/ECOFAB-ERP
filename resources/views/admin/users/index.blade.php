@@ -27,6 +27,41 @@
 
     <!-- Tabel Daftar Pengguna -->
     <x-card title="Daftar Pengguna Internal">
+        <form action="{{ route('admin.users.index') }}" method="GET" class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div class="flex-1">
+                <input
+                    type="search"
+                    name="cari"
+                    value="{{ $search ?? request('cari') }}"
+                    placeholder="Cari nama atau alamat email pengguna..."
+                    class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20"
+                >
+            </div>
+            <div class="sm:w-52">
+                <select
+                    name="role"
+                    class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20"
+                >
+                    <option value="">Semua Peran</option>
+                    @foreach($roles as $r)
+                        <option value="{{ $r->name }}" @selected(($roleFilter ?? request('role')) === $r->name)>
+                            {{ strtoupper($r->name) }}
+                        </option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="submit" class="rounded-lg bg-brand-800 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-900">
+                    Cari
+                </button>
+                @if(request()->filled('cari') || request()->filled('role'))
+                    <a href="{{ route('admin.users.index') }}" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                        Reset
+                    </a>
+                @endif
+            </div>
+        </form>
+
         <x-table>
             <x-slot:header>
                 <tr>

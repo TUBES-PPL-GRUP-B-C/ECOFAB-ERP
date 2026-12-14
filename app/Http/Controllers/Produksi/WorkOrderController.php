@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Produksi;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Produksi\FinishWorkOrderRequest;
 use App\Http\Requests\Produksi\WorkOrderRequest;
+use App\Models\GreenBom;
 use App\Models\WorkOrder;
 use App\Services\WorkOrderService;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -53,6 +55,7 @@ class WorkOrderController extends Controller
         return view('produksi.wo.create', [
             'workOrder' => new WorkOrder(),
             'statuses' => WorkOrder::STATUSES,
+            'boms' => GreenBom::with('product')->latest('id')->get(),
         ]);
     }
 
@@ -60,7 +63,7 @@ class WorkOrderController extends Controller
     {
         try {
             $workOrder = $this->service->create($request->safe()->only([
-                'wo_number', 'product_name', 'target_quantity', 'start_date', 'due_date', 'notes',
+                'wo_number', 'product_name', 'bom_id', 'target_quantity', 'start_date', 'due_date', 'notes',
             ]), $request->user());
         } catch (UniqueConstraintViolationException $exception) {
             // A concurrent request may have claimed the number after validation.
@@ -74,7 +77,7 @@ class WorkOrderController extends Controller
     public function show(WorkOrder $workOrder): View
     {
         return view('produksi.wo.show', [
-            'workOrder' => $workOrder->load('creator')->loadCount(['materials', 'wasteRecords']),
+            'workOrder' => $workOrder->load(['creator', 'bom.product', 'bom.materials'])->loadCount(['materials', 'wasteRecords']),
             'statuses' => WorkOrder::STATUSES,
         ]);
     }
@@ -86,6 +89,7 @@ class WorkOrderController extends Controller
         return view('produksi.wo.edit', [
             'workOrder' => $workOrder,
             'statuses' => WorkOrder::STATUSES,
+            'boms' => GreenBom::with('product')->latest('id')->get(),
         ]);
     }
 
@@ -93,7 +97,7 @@ class WorkOrderController extends Controller
     {
         try {
             $this->service->update($workOrder, $request->safe()->only([
-                'wo_number', 'product_name', 'target_quantity', 'start_date', 'due_date', 'notes',
+                'wo_number', 'product_name', 'bom_id', 'target_quantity', 'start_date', 'due_date', 'notes',
             ]));
         } catch (UniqueConstraintViolationException $exception) {
             throw ValidationException::withMessages(['wo_number' => 'Nomor Work Order sudah digunakan.']);
@@ -120,19 +124,17 @@ class WorkOrderController extends Controller
     }
 
     // FR-18 WO Otomatis
-    public function finish(Request $request, WorkOrder $workOrder): RedirectResponse
+    public function finish(FinishWorkOrderRequest $request, WorkOrder $workOrder): RedirectResponse
     {
-        $validated = $request->validate([
-            'actual_quantity' => ['required', 'numeric', 'gt:0', 'decimal:0,2', 'max:999999999.99'],
-            'actual_emission' => ['nullable', 'numeric', 'min:0', 'decimal:0,4', 'max:999999999.9999'],
-            'waste_type' => ['nullable', 'string', 'max:100'],
-            'waste_weight_kg' => ['nullable', 'required_with:waste_type', 'numeric', 'gt:0', 'decimal:0,3', 'max:999999999.999'],
-            'waste_condition' => ['nullable', 'string', 'max:50'],
-        ]);
-
+        $validated = $request->validated();
         $this->service->finish($workOrder, $validated);
 
+        $hasWaste = ! empty($validated['waste_type']) && isset($validated['waste_weight_kg']);
+        $message = $hasWaste
+            ? 'Work Order berhasil diselesaikan dan limbah produksi otomatis tercatat.'
+            : 'Work Order berhasil diselesaikan.';
+
         return redirect()->route('produksi.wo.show', $workOrder)
-            ->with('success', 'Work Order berhasil diselesaikan dan limbah produksi otomatis tercatat.');
+            ->with('success', $message);
     }
 }

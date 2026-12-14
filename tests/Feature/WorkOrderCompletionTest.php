@@ -179,6 +179,14 @@ class WorkOrderCompletionTest extends TestCase
             'waste_weight_kg' => 0,
         ])->assertSessionHasErrors('waste_weight_kg');
 
+        // 5. Invalid waste condition
+        $this->post("/produksi/wo/{$workOrder->id}/selesai", [
+            'actual_quantity' => 10,
+            'waste_type' => 'Serbuk Kayu',
+            'waste_weight_kg' => '1.500',
+            'waste_condition' => 'TidakValid',
+        ])->assertSessionHasErrors('waste_condition');
+
         $this->assertSame('in_progress', $workOrder->fresh()->status);
         $this->assertDatabaseCount('waste_records', 0);
     }
@@ -191,7 +199,9 @@ class WorkOrderCompletionTest extends TestCase
 
         $this->post("/produksi/wo/{$workOrder->id}/selesai", [
             'actual_quantity' => '12.00',
-        ])->assertRedirect()->assertSessionHasNoErrors();
+        ])->assertRedirect()
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('success', 'Work Order berhasil diselesaikan.');
 
         $this->assertSame('completed', $workOrder->fresh()->status);
         $this->assertSame('12.00', $workOrder->fresh()->actual_quantity);

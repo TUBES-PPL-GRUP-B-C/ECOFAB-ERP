@@ -38,7 +38,7 @@ class MachineController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $validated = $request->validate($this->rules());
+        $validated = $request->validate($this->rules(), $this->messages());
 
         Machine::create($validated);
 
@@ -63,7 +63,7 @@ class MachineController extends Controller
 
     public function update(Request $request, Machine $mesin): RedirectResponse
     {
-        $validated = $request->validate($this->rules($mesin->id));
+        $validated = $request->validate($this->rules($mesin->id), $this->messages());
 
         $mesin->update($validated);
 
@@ -74,7 +74,13 @@ class MachineController extends Controller
 
     public function destroy(Machine $mesin): RedirectResponse
     {
-        // Proteksi jika mesin sudah dipakai green_bom_machines (tabel belum ada, aman)
+        // FK green_bom_machines cascadeOnDelete: tanpa cek ini baris BoM ikut terhapus diam-diam.
+        if ($mesin->greenBomMachines()->exists()) {
+            return redirect()
+                ->route('produksi.mesin.index')
+                ->with('error', "Mesin {$mesin->code} masih dipakai pada Green BoM sehingga tidak dapat dihapus. Ubah statusnya menjadi Nonaktif.");
+        }
+
         $mesin->delete();
 
         return redirect()
@@ -88,11 +94,24 @@ class MachineController extends Controller
             'code'              => ['required', 'string', 'max:50', Rule::unique('machines', 'code')->ignore($ignoreId)],
             'name'              => ['required', 'string', 'max:150'],
             'power_kw'          => ['required', 'numeric', 'min:0'],
-            'power_unit'        => ['required', 'string', 'max:20'],
-            'emission_factor_id' => ['nullable', 'integer', 'exists:emission_factors,id'],
+            // Kalkulasi Green BoM memakai jam × kW × faktor kg CO2e/kWh, jadi daya wajib kW.
+            'power_unit'        => ['required', 'string', Rule::in(['kW'])],
+            'emission_factor_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('emission_factors', 'id')->where('type', EmissionFactor::TYPE_ELECTRICITY),
+            ],
             'status'            => ['required', Rule::in(['active', 'maintenance', 'inactive'])],
             'maintenance_due'   => ['nullable', 'date'],
             'notes'             => ['nullable', 'string', 'max:1000'],
+        ];
+    }
+
+    private function messages(): array
+    {
+        return [
+            'power_unit.in'             => 'Satuan daya mesin harus kW.',
+            'emission_factor_id.exists' => 'Faktor emisi mesin harus berjenis Listrik.',
         ];
     }
 }

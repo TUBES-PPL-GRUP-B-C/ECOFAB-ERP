@@ -6,13 +6,16 @@
         title="Material Sirkular & Bahan Baku (FR-10)"
         subtitle="Kelola katalog bahan baku, faktor jejak karbon, dan monitoring stok minimum"
     >
-        @can('gudang.create')
-            <x-slot:actions>
+        <x-slot:actions>
+            <a href="{{ route('gudang.material.export', request()->query()) }}" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                Ekspor CSV
+            </a>
+            @can('gudang.create')
                 <a href="{{ route('gudang.material.create') }}" class="rounded-lg bg-brand-800 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-900">
                     + Tambah Material
                 </a>
-            </x-slot:actions>
-        @endcan
+            @endcan
+        </x-slot:actions>
     </x-page-header>
 
     @if($lowStockCount > 0)
@@ -51,11 +54,21 @@
                     @endforeach
                 </select>
             </div>
+            <div class="sm:w-44">
+                <select
+                    name="status_stok"
+                    class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20"
+                >
+                    <option value="">Semua Status Stok</option>
+                    <option value="kritis" @selected(request('status_stok') === 'kritis')>Stok Kritis / Menipis</option>
+                    <option value="aman" @selected(request('status_stok') === 'aman')>Stok Aman</option>
+                </select>
+            </div>
             <div class="flex items-center gap-2">
                 <button type="submit" class="rounded-lg bg-brand-800 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-900">
                     Cari
                 </button>
-                @if (request()->filled('cari') || request()->filled('category'))
+                @if (request()->filled('cari') || request()->filled('category') || request()->filled('status_stok'))
                     <a href="{{ route('gudang.material.index') }}" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
                         Reset
                     </a>
@@ -96,25 +109,25 @@
                                 </a>
                             </td>
                             <td class="whitespace-nowrap px-6 py-4 text-xs">
-                                <x-badge variant="neutral">{{ $mat->category }}</x-badge>
+                                <x-badge status="default">{{ $mat->category }}</x-badge>
                             </td>
                             <td class="whitespace-nowrap px-6 py-4 text-center text-xs">
                                 @if($mat->emissionFactor)
                                     <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                        {{ number_format($mat->emissionFactor->value_kg_co2e, 4) }} kg CO₂e
+                                        {{ format_emisi($mat->emissionFactor->value_kg_co2e, 4) }}
                                     </span>
                                 @else
                                     <span class="text-slate-400">-</span>
                                 @endif
                             </td>
                             <td class="whitespace-nowrap px-6 py-4 text-right text-sm text-slate-700">
-                                Rp {{ number_format($mat->unit_cost, 0, ',', '.') }}
+                                {{ format_rupiah($mat->unit_cost) }}
                             </td>
                             <td class="whitespace-nowrap px-6 py-4 text-right text-xs text-slate-500">
-                                {{ number_format($mat->min_stock, 1) }} {{ $mat->unit }}
+                                {{ format_angka($mat->min_stock, 1) }} {{ $mat->unit }}
                             </td>
                             <td class="whitespace-nowrap px-6 py-4 text-right text-sm font-bold text-slate-900">
-                                {{ number_format($mat->total_stock, 1) }} <span class="text-xs font-normal text-slate-500">{{ $mat->unit }}</span>
+                                {{ format_angka($mat->total_stock, 1) }} <span class="text-xs font-normal text-slate-500">{{ $mat->unit }}</span>
                             </td>
                             <td class="whitespace-nowrap px-6 py-4 text-center">
                                 @if($mat->is_low_stock)
@@ -136,6 +149,12 @@
                                         <a href="{{ route('gudang.material.edit', $mat->id) }}" class="text-brand-600 hover:text-brand-800" title="Edit">
                                             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                                         </a>
+                                    @endcan
+                                    @can('gudang.delete')
+                                        <x-confirm-delete
+                                            :action="route('gudang.material.destroy', $mat->id)"
+                                            :itemName="'material ' . $mat->name"
+                                        />
                                     @endcan
                                 </div>
                             </td>

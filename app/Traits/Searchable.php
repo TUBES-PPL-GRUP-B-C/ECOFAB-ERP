@@ -23,11 +23,14 @@ trait Searchable
      */
     public function scopeSearch(Builder $query, ?string $term, array $columns = []): Builder
     {
-        if (empty($term) || empty($columns)) {
+        if ($term === null || empty($columns)) {
             return $query;
         }
 
         $term = trim($term);
+        if ($term === '') {
+            return $query;
+        }
 
         return $query->where(function (Builder $subQuery) use ($term, $columns) {
             foreach ($columns as $index => $column) {

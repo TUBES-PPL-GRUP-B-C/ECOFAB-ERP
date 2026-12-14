@@ -54,7 +54,9 @@
                 </x-slot:header>
                 @foreach ($passports as $passport)
                     <tr class="hover:bg-slate-50">
-                        <td class="px-6 py-4 font-mono text-xs">{{ $passport->unique_code }}</td>
+                        <td class="px-6 py-4 font-mono text-xs">
+                            <a href="{{ route('passport.show', $passport) }}" class="break-all font-semibold text-brand-800 hover:underline">{{ $passport->unique_code }}</a>
+                        </td>
                         <td class="px-6 py-4">{{ $passport->workOrder->wo_number }}</td>
                         <td class="px-6 py-4">{{ $passport->workOrder->product_name }}</td>
                         <td class="px-6 py-4">{{ \App\Models\EcoPassport::STATUS_LABELS[$passport->publication_status] ?? $passport->publication_status }}</td>

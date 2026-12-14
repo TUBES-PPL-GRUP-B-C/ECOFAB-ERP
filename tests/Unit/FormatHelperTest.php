@@ -14,6 +14,17 @@ class FormatHelperTest extends TestCase
         $this->assertEquals('1.000.000', format_angka(1000000));
     }
 
+    public function test_format_kuantitas_drops_trailing_decimal_zeros(): void
+    {
+        $this->assertSame('4', format_kuantitas('4.000', 3));
+        $this->assertSame('2,5', format_kuantitas(2.5, 3));
+        $this->assertSame('1.234,5', format_kuantitas(1234.5));
+        $this->assertSame('0,0001', format_kuantitas(0.0001));
+        $this->assertSame('1.000', format_kuantitas(1000));
+        $this->assertSame('0', format_kuantitas(null));
+        $this->assertSame('3', format_kuantitas(2.6, 0));
+    }
+
     public function test_format_rupiah_formats_currency(): void
     {
         $this->assertEquals('Rp 4.250.000', format_rupiah(4250000));

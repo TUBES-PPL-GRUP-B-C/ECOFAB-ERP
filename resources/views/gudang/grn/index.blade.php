@@ -36,11 +36,22 @@
                     <option value="cancelled" @selected(request('status') === 'cancelled')>Dibatalkan</option>
                 </select>
             </div>
+            <div class="sm:w-48">
+                <select
+                    name="warehouse_id"
+                    class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20"
+                >
+                    <option value="">Semua Gudang</option>
+                    @foreach($warehouses as $wh)
+                        <option value="{{ $wh->id }}" @selected((string) request('warehouse_id') === (string) $wh->id)>{{ $wh->name }}</option>
+                    @endforeach
+                </select>
+            </div>
             <div class="flex items-center gap-2">
                 <button type="submit" class="rounded-lg bg-brand-800 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-900">
                     Cari
                 </button>
-                @if (request()->filled('cari') || request()->filled('status'))
+                @if (request()->filled('cari') || request()->filled('status') || request()->filled('warehouse_id'))
                     <a href="{{ route('gudang.grn.index') }}" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
                         Reset
                     </a>
@@ -76,7 +87,7 @@
                                 </a>
                             </td>
                             <td class="whitespace-nowrap px-6 py-4 text-xs text-slate-700">
-                                {{ $r->received_date?->format('d/m/Y') }}
+                                {{ format_tanggal($r->received_date) }}
                             </td>
                             <td class="px-6 py-4 text-sm font-semibold text-slate-900">
                                 {{ $r->warehouse?->name }}
@@ -85,11 +96,11 @@
                                 {{ $r->purchase_order_id ? 'PO #' . $r->purchase_order_id : '-' }}
                             </td>
                             <td class="whitespace-nowrap px-6 py-4 text-center">
-                                <x-badge variant="info">{{ $r->items->count() }} item</x-badge>
+                                <x-badge status="proses">{{ format_angka($r->items->count()) }} item</x-badge>
                             </td>
                             <td class="whitespace-nowrap px-6 py-4 text-center">
-                                <x-badge variant="{{ $r->status === 'received' ? 'success' : 'neutral' }}">
-                                    {{ strtoupper($r->status) }}
+                                <x-badge :status="$r->status === 'received' ? 'selesai' : 'batal'">
+                                    {{ $r->status === 'received' ? 'Diterima' : 'Dibatalkan' }}
                                 </x-badge>
                             </td>
                             <td class="whitespace-nowrap px-6 py-4 text-right text-sm">

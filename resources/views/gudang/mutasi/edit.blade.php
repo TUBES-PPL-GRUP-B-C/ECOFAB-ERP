@@ -25,11 +25,11 @@
                 </div>
                 <div class="flex justify-between">
                     <span class="text-slate-500">Kuantitas:</span>
-                    <span class="font-bold text-slate-800">{{ number_format($movement->qty, 2) }}</span>
+                    <span class="font-bold text-slate-800">{{ format_angka($movement->qty, 2) }}</span>
                 </div>
                 <div class="flex justify-between">
                     <span class="text-slate-500">Waktu:</span>
-                    <span class="text-slate-800">{{ $movement->movement_date?->format('d/m/Y H:i') }}</span>
+                    <span class="text-slate-800">{{ format_tanggal($movement->movement_date, 'd M Y H:i') }}</span>
                 </div>
             </div>
 

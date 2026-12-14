@@ -29,13 +29,13 @@
 
             <div class="space-y-1">
                 <dt class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Daya Operasional</dt>
-                <dd class="text-sm font-mono text-slate-800">{{ number_format($mesin->power_kw, 2) }} {{ $mesin->power_unit }}</dd>
+                <dd class="text-sm font-mono text-slate-800">{{ format_kuantitas($mesin->power_kw, 2) }} {{ $mesin->power_unit }}</dd>
             </div>
 
             <div class="space-y-1">
                 <dt class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Faktor Emisi Listrik</dt>
                 <dd class="text-sm text-slate-700">
-                    {{ $mesin->emissionFactor ? $mesin->emissionFactor->name . ' (' . number_format($mesin->emissionFactor->value_kg_co2e, 4) . ' ' . $mesin->emissionFactor->unit . ')' : 'Belum diatur' }}
+                    {{ $mesin->emissionFactor ? $mesin->emissionFactor->name . ' (' . format_kuantitas($mesin->emissionFactor->value_kg_co2e, 5) . ' ' . $mesin->emissionFactor->unit . ')' : 'Belum diatur' }}
                 </dd>
             </div>
 

@@ -45,6 +45,7 @@
                     name="power_unit"
                     label="Satuan Daya"
                     :required="true"
+                    help="Satuan yang didukung kalkulasi emisi: kW."
                     :value="$mesin->power_unit"
                 />
 
@@ -60,7 +61,7 @@
                         <option value="">-- Pilih Faktor Emisi Listrik --</option>
                         @foreach($emissionFactors as $ef)
                             <option value="{{ $ef->id }}" @selected(old('emission_factor_id', $mesin->emission_factor_id) == $ef->id)>
-                                {{ $ef->name }} ({{ number_format($ef->value_kg_co2e, 4) }} {{ $ef->unit }})
+                                {{ $ef->name }} ({{ format_kuantitas($ef->value_kg_co2e, 5) }} {{ $ef->unit }})
                             </option>
                         @endforeach
                     </select>

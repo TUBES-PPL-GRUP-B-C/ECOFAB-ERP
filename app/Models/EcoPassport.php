@@ -21,6 +21,11 @@ class EcoPassport extends Model
 
     protected $fillable = ['work_order_id'];
 
+    public function isDraft(): bool
+    {
+        return $this->publication_status === self::STATUS_DRAFT;
+    }
+
     public function workOrder(): BelongsTo
     {
         return $this->belongsTo(WorkOrder::class);

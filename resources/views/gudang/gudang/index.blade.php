@@ -82,13 +82,13 @@
                                 {{ $wh->address ?? '-' }}
                             </td>
                             <td class="whitespace-nowrap px-6 py-4 text-right text-sm text-slate-700">
-                                {{ $wh->capacity ? number_format($wh->capacity, 2) . ' m³' : 'Tidak Dibatasi' }}
+                                {{ $wh->capacity ? format_angka($wh->capacity, 2) . ' m³' : 'Tidak Dibatasi' }}
                             </td>
                             <td class="whitespace-nowrap px-6 py-4 text-center">
-                                <x-badge variant="info">{{ $wh->material_stocks_count }} jenis</x-badge>
+                                <x-badge status="proses">{{ format_angka($wh->material_stocks_count) }} jenis</x-badge>
                             </td>
                             <td class="whitespace-nowrap px-6 py-4 text-center">
-                                <x-badge variant="{{ $wh->status === 'active' ? 'success' : 'neutral' }}">
+                                <x-badge :status="$wh->status === 'active' ? 'aktif' : 'tidak_aktif'">
                                     {{ $wh->status === 'active' ? 'Aktif' : 'Nonaktif' }}
                                 </x-badge>
                             </td>
@@ -101,6 +101,12 @@
                                         <a href="{{ route('gudang.gudang.edit', $wh->id) }}" class="text-brand-600 hover:text-brand-800" title="Edit">
                                             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                                         </a>
+                                    @endcan
+                                    @can('gudang.delete')
+                                        <x-confirm-delete
+                                            :action="route('gudang.gudang.destroy', $wh->id)"
+                                            :itemName="'gudang ' . $wh->name"
+                                        />
                                     @endcan
                                 </div>
                             </td>

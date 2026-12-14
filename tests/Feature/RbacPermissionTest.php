@@ -49,6 +49,7 @@ class RbacPermissionTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee('Manajemen Pengguna & Peran');
         $response->assertSee('admin@ecofab.local');
+        $response->assertSee('ADMIN');
     }
 
     public function test_non_admin_cannot_access_user_management(): void
@@ -99,5 +100,20 @@ class RbacPermissionTest extends TestCase
 
         $this->assertAuthenticated();
         $this->assertEquals('produksi@ecofab.local', auth()->user()->email);
+    }
+
+    public function test_admin_can_search_and_filter_users_by_role(): void
+    {
+        $admin = User::where('email', 'admin@ecofab.local')->first();
+
+        $searchResponse = $this->actingAs($admin)->get('/admin/users?cari=Siti');
+        $searchResponse->assertStatus(200);
+        $searchResponse->assertSee('hr@ecofab.local');
+        $searchResponse->assertDontSee('gudang@ecofab.local');
+
+        $filterResponse = $this->actingAs($admin)->get('/admin/users?role=gudang');
+        $filterResponse->assertStatus(200);
+        $filterResponse->assertSee('gudang@ecofab.local');
+        $filterResponse->assertDontSee('hr@ecofab.local');
     }
 }

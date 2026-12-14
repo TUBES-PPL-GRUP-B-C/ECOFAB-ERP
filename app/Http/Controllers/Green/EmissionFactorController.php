@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Green;
 
 use App\Http\Controllers\Controller;
 use App\Models\EmissionFactor;
+use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -70,8 +71,12 @@ class EmissionFactorController extends Controller
 
     public function destroy(EmissionFactor $faktorEmisi): RedirectResponse
     {
-        // Proteksi: jangan hapus bila direferensikan tabel lain yang sudah ada
-        // (green_bom_materials / green_bom_machines belum ada; aman dihapus)
+        if ($faktorEmisi->isInUse()) {
+            return redirect()
+                ->route('green.faktor-emisi.index')
+                ->with('error', "Faktor emisi {$faktorEmisi->name} masih dipakai oleh mesin, Green BoM, atau material sehingga tidak dapat dihapus.");
+        }
+
         $faktorEmisi->delete();
 
         return redirect()
@@ -84,10 +89,27 @@ class EmissionFactorController extends Controller
         return [
             'name'          => ['required', 'string', 'max:150'],
             'type'          => ['required', 'string', Rule::in(['material', 'electricity', 'fuel', 'other'])],
-            'unit'          => ['required', 'string', 'max:20'],
+            'unit'          => ['required', 'string', 'max:20', $this->electricityUnitRule()],
             'value_kg_co2e' => ['required', 'numeric', 'min:0'],
             'source'        => ['nullable', 'string', 'max:200'],
             'year'          => ['nullable', 'integer', 'min:1990', 'max:' . (date('Y') + 1)],
         ];
+    }
+
+    /**
+     * Emisi mesin dihitung jam × kW × faktor, sehingga faktor listrik wajib
+     * bersatuan per kWh (contoh: kg CO2e/kWh) agar hasilnya kg CO2e.
+     */
+    private function electricityUnitRule(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            if (request('type') !== EmissionFactor::TYPE_ELECTRICITY) {
+                return;
+            }
+
+            if (! preg_match('/kwh\s*$/i', (string) $value)) {
+                $fail('Satuan faktor emisi listrik harus per kWh, contoh: kg CO2e/kWh.');
+            }
+        };
     }
 }

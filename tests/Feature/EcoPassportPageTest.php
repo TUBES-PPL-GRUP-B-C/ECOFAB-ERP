@@ -215,6 +215,112 @@ class EcoPassportPageTest extends TestCase
         $this->assertSame((string) $expected, $svg);
     }
 
+    public function test_staff_can_open_internal_detail_and_download_the_public_scan_qr(): void
+    {
+        $workOrder = $this->workOrder('completed');
+        $service = app(EcoPassportService::class);
+        $passport = $service->createDraft($workOrder);
+        $detail = route('passport.show', $passport);
+        $scan = route('public.passport.show', ['kode' => $passport->unique_code]);
+
+        $this->get($detail)->assertRedirect(route('login'));
+        $viewer = User::factory()->create()->givePermissionTo('passport.view');
+        $this->actingAs($viewer)->get(route('passport.index'))->assertSee($detail);
+        $this->get($detail)->assertOk()
+            ->assertSee($workOrder->wo_number)
+            ->assertSee($workOrder->product_name)
+            ->assertSee($passport->unique_code)
+            ->assertSee($scan)
+            ->assertSee('data:image/svg+xml;base64,' . base64_encode($service->generateQrCode($passport->unique_code)))
+            ->assertSee('download="' . $passport->unique_code . '.svg"', false)
+            ->assertDontSee('Edit draft')
+            ->assertDontSee('Hapus draft');
+        $this->get(route('passport.show', $passport->id + 1))->assertNotFound();
+    }
+
+    public function test_staff_can_reassign_a_draft_to_another_completed_work_order_without_changing_its_code(): void
+    {
+        $original = $this->workOrder('completed');
+        $next = $original->replicate();
+        $next->wo_number = 'WO-PASSPORT-SECOND';
+        $next->save();
+        $incomplete = $this->workOrder('pending');
+        $passport = app(EcoPassportService::class)->createDraft($original);
+        $editor = User::factory()->create()->givePermissionTo('passport.view', 'passport.update');
+        $edit = route('passport.edit', $passport);
+        $update = route('passport.update', $passport);
+        $detail = route('passport.show', $passport);
+
+        $this->actingAs($editor)->get($edit)->assertOk()
+            ->assertSee($next->wo_number)->assertDontSee($incomplete->wo_number);
+        $this->from($edit)->put($update, ['work_order_id' => $incomplete->id])
+            ->assertRedirect($edit)->assertSessionHasErrors('work_order_id');
+        $this->assertSame($original->id, $passport->fresh()->work_order_id);
+        $this->put($update, ['work_order_id' => [$next->id]])->assertSessionHasErrors('work_order_id');
+        $this->get($edit)->assertOk();
+        $this->put($update, ['work_order_id' => $next->id, 'unique_code' => 'FORGED', 'publication_status' => 'published'])
+            ->assertRedirect($detail)->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('eco_passports', [
+            'id' => $passport->id,
+            'work_order_id' => $next->id,
+            'unique_code' => $passport->unique_code,
+            'publication_status' => EcoPassport::STATUS_DRAFT,
+        ]);
+        $this->get($detail)->assertSee($next->wo_number);
+    }
+
+    public function test_edit_and_delete_require_their_own_permission_and_internal_view_access(): void
+    {
+        $workOrder = $this->workOrder('completed');
+        $passport = app(EcoPassportService::class)->createDraft($workOrder);
+        $edit = route('passport.edit', $passport);
+        $update = route('passport.update', $passport);
+        $destroy = route('passport.destroy', $passport);
+        $payload = ['work_order_id' => $workOrder->id];
+
+        $this->get($edit)->assertRedirect(route('login'));
+        $this->put($update, $payload)->assertRedirect(route('login'));
+        $this->delete($destroy)->assertRedirect(route('login'));
+        $this->actingAs(User::factory()->create()->givePermissionTo('passport.update', 'passport.delete'));
+        $this->get($edit)->assertForbidden();
+        $this->put($update, $payload)->assertForbidden();
+        $this->delete($destroy)->assertForbidden();
+        $this->actingAs(User::factory()->create()->givePermissionTo('passport.view', 'passport.delete'));
+        $this->get($edit)->assertForbidden();
+        $this->put($update, $payload)->assertForbidden();
+        $this->actingAs(User::factory()->create()->givePermissionTo('passport.view', 'passport.update'));
+        $this->delete($destroy)->assertForbidden();
+        $this->assertModelExists($passport);
+    }
+
+    public function test_staff_can_delete_a_draft_and_cannot_change_published_or_withdrawn_passports(): void
+    {
+        $workOrder = $this->workOrder('completed');
+        $service = app(EcoPassportService::class);
+        $draft = $service->createDraft($workOrder);
+        $published = $service->createDraft($workOrder);
+        $withdrawn = $service->createDraft($workOrder);
+        $service->publish($published);
+        $service->publish($withdrawn);
+        $service->withdraw($withdrawn);
+        $this->actingAs(User::factory()->create()->givePermissionTo('passport.view', 'passport.update', 'passport.delete'));
+
+        $this->get(route('passport.show', $draft))->assertSee('Hapus draft');
+        $this->delete(route('passport.destroy', $draft))->assertRedirect(route('passport.index'));
+        $this->assertModelMissing($draft);
+        $this->assertModelExists($workOrder);
+        $this->get(route('passport.show', $draft))->assertNotFound();
+
+        foreach ([$published, $withdrawn] as $passport) {
+            $this->get(route('passport.show', $passport))->assertOk()
+                ->assertDontSee('Edit draft')->assertDontSee('Hapus draft');
+            $this->get(route('passport.edit', $passport))->assertConflict();
+            $this->put(route('passport.update', $passport), ['work_order_id' => $workOrder->id])->assertConflict();
+            $this->delete(route('passport.destroy', $passport))->assertConflict();
+            $this->assertModelExists($passport);
+        }
+    }
+
     private function workOrder(string $status): WorkOrder
     {
         return WorkOrder::create([

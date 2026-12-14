@@ -61,16 +61,33 @@
                     <option value="">-- Pilih Faktor Emisi Karbon (Opsional) --</option>
                     @foreach($emissionFactors as $ef)
                         <option value="{{ $ef->id }}" @selected(old('emission_factor_id', $material->emission_factor_id) == $ef->id)>
-                            {{ $ef->name }} ({{ number_format($ef->value_kg_co2e, 4) }} kg CO₂e / {{ $ef->unit }})
+                            {{ $ef->name }} ({{ format_emisi($ef->value_kg_co2e, 4) }} / {{ $ef->unit }})
                         </option>
                     @endforeach
                 </select>
             </div>
 
             <div class="flex justify-between items-center pt-4 border-t border-slate-100">
-                <button type="button" onclick="if(confirm('Hapus material ini?')) document.getElementById('delete-mat-form').submit();" class="text-xs font-semibold text-rose-600 hover:text-rose-800">
-                    Hapus Material
-                </button>
+                @can('gudang.delete')
+                    <button
+                        type="button"
+                        x-data
+                        x-on:click="$dispatch('open-confirm-modal', {
+                            title: 'Verifikasi Hapus Material',
+                            message: 'Apakah Anda yakin ingin menghapus material {{ addslashes($material->name) }}?',
+                            detail: 'Material yang masih memiliki saldo stok aktif tidak dapat dihapus.',
+                            confirmText: 'Lanjutkan Hapus',
+                            cancelText: 'Batal',
+                            variant: 'danger',
+                            formId: 'delete-mat-form'
+                        })"
+                        class="text-xs font-semibold text-rose-600 hover:text-rose-800"
+                    >
+                        Hapus Material
+                    </button>
+                @else
+                    <span></span>
+                @endcan
                 <div class="flex gap-2">
                     <a href="{{ route('gudang.material.index') }}" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                         Batal
@@ -88,4 +105,6 @@
         </form>
     </x-card>
 </div>
+
+@include('gudang.partials.confirm-modal')
 @endsection

@@ -3,9 +3,15 @@
 namespace Tests\Feature;
 
 use App\Contracts\WorkOrderReadinessChecker;
+use App\Models\GreenBom;
+use App\Models\GreenBomMaterial;
+use App\Models\Material;
+use App\Models\MaterialStock;
+use App\Models\Product;
 use App\Models\User;
+use App\Models\Warehouse;
 use App\Models\WorkOrder;
-use App\Services\PendingWorkOrderReadinessChecker;
+use App\Services\BomStockWorkOrderReadinessChecker;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
@@ -322,7 +328,7 @@ class WorkOrderTest extends TestCase
             'actual_emission' => 0,
             'completed_at' => '2026-11-20 12:00:00',
             'product_id' => 123,
-            'bom_id' => 456,
+            'bom_id' => 999999,
         ];
 
         $this->post('/produksi/wo', $this->payload($protected))->assertSessionHasErrors(array_keys($protected));
@@ -404,19 +410,68 @@ class WorkOrderTest extends TestCase
         $this->post('/produksi/wo/999999/mulai')->assertNotFound();
     }
 
-    public function test_default_readiness_checker_blocks_start_until_real_bom_and_stock_checks_exist(): void
+    public function test_default_readiness_checker_validates_bom_and_stock_before_starting(): void
     {
         $this->actingAs($this->userWithRole());
-        $this->assertInstanceOf(PendingWorkOrderReadinessChecker::class, app(WorkOrderReadinessChecker::class));
-        $workOrder = $this->workOrder();
+        $this->assertInstanceOf(BomStockWorkOrderReadinessChecker::class, app(WorkOrderReadinessChecker::class));
+        $workOrder = $this->workOrder(['target_quantity' => '10.00']);
         $before = $workOrder->getRawOriginal();
 
         $this->from("/produksi/wo/{$workOrder->id}")->post(route('produksi.wo.start', $workOrder))
             ->assertRedirect("/produksi/wo/{$workOrder->id}")->assertSessionHasErrors('readiness');
         $this->get("/produksi/wo/{$workOrder->id}")->assertOk()
-            ->assertSee('Integrasi resep Green BoM dan stok bahan belum tersedia');
+            ->assertSee('Work Order belum terhubung ke resep Green BoM');
 
         $this->assertSame($before, $workOrder->fresh()->getRawOriginal());
+
+        $product = Product::create([
+            'sku' => 'PRD-WO-01',
+            'name' => 'Kain Organik',
+            'unit' => 'pcs',
+            'selling_price' => 100000,
+        ]);
+        $bom = GreenBom::create([
+            'product_id' => $product->id,
+            'version' => 'v1.0',
+            'output_qty' => 2,
+        ]);
+        GreenBomMaterial::create([
+            'green_bom_id' => $bom->id,
+            'material_name' => 'Benang Katun Organik',
+            'quantity' => 3,
+            'unit' => 'kg',
+        ]);
+        $warehouse = Warehouse::create([
+            'code' => 'WH-WO-01',
+            'name' => 'Gudang Bahan Baku',
+            'status' => 'active',
+        ]);
+        $material = Material::create([
+            'sku' => 'MAT-WO-01',
+            'name' => 'Benang Katun Organik',
+            'category' => 'Benang',
+            'unit' => 'kg',
+            'min_stock' => 5,
+        ]);
+        MaterialStock::create([
+            'material_id' => $material->id,
+            'warehouse_id' => $warehouse->id,
+            'qty' => 20,
+        ]);
+
+        $this->put("/produksi/wo/{$workOrder->id}", $this->payload([
+            'bom_id' => $bom->id,
+            'target_quantity' => '10.00',
+        ]))->assertRedirect("/produksi/wo/{$workOrder->id}");
+
+        $this->post(route('produksi.wo.start', $workOrder))
+            ->assertRedirect("/produksi/wo/{$workOrder->id}")
+            ->assertSessionHasNoErrors();
+
+        $started = $workOrder->fresh();
+        $this->assertSame('in_progress', $started->status);
+        $this->assertSame($bom->id, $started->bom_id);
+        $this->assertSame($product->id, $started->product_id);
         $this->assertDatabaseCount('work_order_materials', 0);
         $this->assertDatabaseCount('waste_records', 0);
     }

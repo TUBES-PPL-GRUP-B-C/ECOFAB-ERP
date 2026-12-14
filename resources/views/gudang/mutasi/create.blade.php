@@ -14,7 +14,7 @@
     </x-page-header>
 
     <x-card title="Formulir Mutasi Stok">
-        <form action="{{ route('gudang.mutasi.store') }}" method="POST" class="space-y-4" x-data="{ type: 'transfer' }">
+        <form id="mutasi-create-form" action="{{ route('gudang.mutasi.store') }}" method="POST" class="space-y-4" x-data="{ type: 'transfer' }">
             @csrf
 
             <!-- Pilihan Jenis Mutasi -->
@@ -114,11 +114,25 @@
                 <a href="{{ route('gudang.mutasi.index') }}" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                     Batal
                 </a>
-                <button type="submit" class="rounded-lg bg-brand-800 px-5 py-2 text-sm font-semibold text-white hover:bg-brand-900">
+                <button
+                    type="button"
+                    x-on:click="$dispatch('open-confirm-modal', {
+                        title: 'Verifikasi Mutasi Stok',
+                        message: 'Lanjutkan pemrosesan mutasi stok pada gudang yang dipilih?',
+                        detail: 'Riwayat mutasi bersifat permanen (NFR-12) dan saldo stok akan langsung diperbarui secara atomik.',
+                        confirmText: 'Lanjutkan Proses',
+                        cancelText: 'Batal',
+                        variant: 'primary',
+                        formId: 'mutasi-create-form'
+                    })"
+                    class="rounded-lg bg-brand-800 px-5 py-2 text-sm font-semibold text-white hover:bg-brand-900"
+                >
                     Proses Mutasi
                 </button>
             </div>
         </form>
     </x-card>
 </div>
+
+@include('gudang.partials.confirm-modal')
 @endsection
