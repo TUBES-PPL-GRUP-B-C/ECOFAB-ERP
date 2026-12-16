@@ -10,57 +10,36 @@ use App\Models\Invoice;
 use App\Models\SalesOrder;
 use App\Models\Warehouse;
 use App\Services\InvoiceService;
+use App\Services\SalesReportService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DeliveryController extends Controller
 {
     public function __construct(
         private readonly ProductStockDispatcher $stockDispatcher,
         private readonly InvoiceService $invoiceService,
+        private readonly SalesReportService $reportService,
     ) {
     }
 
     public function index(Request $request): View
     {
-        $deliveries = Delivery::query()
-            ->when($request->filled('cari'), function ($query) use ($request) {
-                $term = trim((string) $request->cari);
-
-                $query->where(function ($subQuery) use ($term) {
-                    $subQuery->where('delivery_number', 'LIKE', "%{$term}%")
-                        ->orWhere('driver', 'LIKE', "%{$term}%")
-                        ->orWhere('vehicle_no', 'LIKE', "%{$term}%")
-                        ->orWhere('ship_address', 'LIKE', "%{$term}%")
-                        ->orWhereHas('salesOrder', function ($soQuery) use ($term) {
-                            $soQuery->where('so_number', 'LIKE', "%{$term}%")
-                                ->orWhereHas('customer', function ($custQuery) use ($term) {
-                                    $custQuery->where('name', 'LIKE', "%{$term}%")
-                                        ->orWhere('code', 'LIKE', "%{$term}%");
-                                });
-                        })
-                        ->orWhereHas('invoice', function ($invQuery) use ($term) {
-                            $invQuery->where('invoice_number', 'LIKE', "%{$term}%");
-                        });
-                });
-            })
-            ->filter($request->only(['status']))
-            ->when($request->filled('payment_status'), function ($query) use ($request) {
-                $query->whereHas('invoice', function ($invoiceQuery) use ($request) {
-                    $invoiceQuery->where('payment_status', $request->payment_status);
-                });
-            })
-            ->with(['salesOrder.customer', 'warehouse', 'invoice'])
-            ->orderByDesc('delivery_date')
-            ->orderByDesc('id')
+        $deliveries = $this->reportService->buildDeliveryQuery($request)
             ->paginate(15)
             ->withQueryString();
 
         return view('penjualan.pengiriman.index', compact('deliveries'));
+    }
+
+    public function exportCsv(Request $request): StreamedResponse
+    {
+        return $this->reportService->exportDeliveriesCsv($request);
     }
 
     public function create(Request $request): View

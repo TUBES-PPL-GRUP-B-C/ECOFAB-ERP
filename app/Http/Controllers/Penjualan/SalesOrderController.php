@@ -8,32 +8,35 @@ use App\Http\Requests\Penjualan\SalesOrderRequest;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\SalesOrder;
+use App\Services\SalesReportService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SalesOrderController extends Controller
 {
-    public function __construct(private readonly ProductStockChecker $stockChecker)
-    {
+    public function __construct(
+        private readonly ProductStockChecker $stockChecker,
+        private readonly SalesReportService $reportService,
+    ) {
     }
+
     public function index(Request $request): View
     {
-        $searchColumns = ['so_number', 'notes', 'customer.name', 'customer.code'];
-
-        $salesOrders = SalesOrder::search($request->cari, $searchColumns)
-            ->filter($request->only(['status', 'customer_id']))
-            ->with('customer')
-            ->withCount('items')
-            ->orderByDesc('order_date')
-            ->orderByDesc('id')
+        $salesOrders = $this->reportService->buildSalesOrderQuery($request)
             ->paginate(15)
             ->withQueryString();
 
         $customers = Customer::orderBy('name')->get(['id', 'code', 'name']);
 
         return view('penjualan.so.index', compact('salesOrders', 'customers'));
+    }
+
+    public function exportCsv(Request $request): StreamedResponse
+    {
+        return $this->reportService->exportSalesOrdersCsv($request);
     }
 
     public function create(): View

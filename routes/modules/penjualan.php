@@ -32,6 +32,7 @@ Route::middleware(['auth', 'permission:penjualan.view'])->group(function () {
 
     // FR-20 Kelola Sales Order (master-detail)
     Route::get('/so', [SalesOrderController::class, 'index'])->name('penjualan.so.index');
+    Route::get('/so/export', [SalesOrderController::class, 'exportCsv'])->name('penjualan.so.export');
     Route::get('/so/create', [SalesOrderController::class, 'create'])
         ->middleware('permission:penjualan.create')->name('penjualan.so.create');
     Route::post('/so', [SalesOrderController::class, 'store'])
@@ -46,6 +47,7 @@ Route::middleware(['auth', 'permission:penjualan.view'])->group(function () {
 
     // FR-21 Kelola Pengiriman (Surat Jalan) & Invoice PDF
     Route::get('/pengiriman', [DeliveryController::class, 'index'])->name('penjualan.pengiriman.index');
+    Route::get('/pengiriman/export', [DeliveryController::class, 'exportCsv'])->name('penjualan.pengiriman.export');
     Route::get('/pengiriman/create', [DeliveryController::class, 'create'])
         ->middleware('permission:penjualan.create')->name('penjualan.pengiriman.create');
     Route::post('/pengiriman', [DeliveryController::class, 'store'])
