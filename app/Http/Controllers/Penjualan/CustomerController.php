@@ -5,23 +5,30 @@ namespace App\Http\Controllers\Penjualan;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Penjualan\CustomerRequest;
 use App\Models\Customer;
+use App\Services\SalesReportService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CustomerController extends Controller
 {
+    public function __construct(private readonly SalesReportService $reportService)
+    {
+    }
+
     public function index(Request $request): View
     {
-        $searchColumns = ['code', 'name', 'phone', 'email', 'address'];
-
-        $customers = Customer::search($request->cari, $searchColumns)
-            ->withCount('salesOrders')
-            ->orderBy('code')
+        $customers = $this->reportService->buildCustomerQuery($request)
             ->paginate(15)
             ->withQueryString();
 
         return view('penjualan.customer.index', compact('customers'));
+    }
+
+    public function exportCsv(Request $request): StreamedResponse
+    {
+        return $this->reportService->exportCustomersCsv($request);
     }
 
     public function create(): View
@@ -45,7 +52,9 @@ class CustomerController extends Controller
             ->orderByDesc('id')
             ->get();
 
-        return view('penjualan.customer.show', compact('customer', 'salesOrders'));
+        $customerSummary = $this->reportService->getCustomerSummary($customer);
+
+        return view('penjualan.customer.show', compact('customer', 'salesOrders', 'customerSummary'));
     }
 
     public function edit(Customer $customer): View
