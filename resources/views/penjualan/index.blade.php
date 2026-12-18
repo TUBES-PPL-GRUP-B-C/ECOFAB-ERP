@@ -44,6 +44,19 @@
         />
     </div>
 
+    <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+        <x-stat-card
+            title="Tagihan Lunas"
+            :value="format_rupiah($paidInvoiceValue ?? 0)"
+            subtext="Total nominal invoice berstatus lunas"
+        />
+        <x-stat-card
+            title="Piutang Belum Lunas"
+            :value="format_rupiah($unpaidInvoiceValue ?? 0)"
+            subtext="Total nominal invoice menunggu pembayaran"
+        />
+    </div>
+
     <x-card title="Sales Order Terbaru" subtitle="5 transaksi Sales Order terbaru beserta ringkasan nilai dan status">
         <x-slot:actions>
             <a href="{{ route('penjualan.customer.index') }}" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">

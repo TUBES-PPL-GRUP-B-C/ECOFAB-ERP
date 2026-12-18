@@ -6,13 +6,16 @@
         title="Kelola Customer (FR-19)"
         subtitle="Manajemen data pelanggan untuk transaksi penjualan produk jadi"
     >
-        @can('penjualan.create')
-            <x-slot:actions>
+        <x-slot:actions>
+            <a href="{{ route('penjualan.customer.export', request()->query()) }}" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                Ekspor CSV
+            </a>
+            @can('penjualan.create')
                 <a href="{{ route('penjualan.customer.create') }}" class="rounded-lg bg-brand-800 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-900">
                     Tambah Customer
                 </a>
-            </x-slot:actions>
-        @endcan
+            @endcan
+        </x-slot:actions>
     </x-page-header>
 
     <x-card title="Daftar Customer" subtitle="Cari pelanggan berdasarkan kode, nama, kontak, atau alamat.">

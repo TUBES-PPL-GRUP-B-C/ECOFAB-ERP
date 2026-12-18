@@ -210,4 +210,60 @@ class SalesReportAndExportTest extends TestCase
         $this->get(route('penjualan.so.export'))->assertOk();
         $this->get(route('penjualan.pengiriman.export'))->assertOk();
     }
+
+    public function test_customer_show_displays_summary_and_customer_csv_export_respects_search_and_rbac(): void
+    {
+        $this->get(route('penjualan.customer.export'))->assertRedirect('/login');
+
+        $hrUser = User::factory()->create();
+        $hrUser->assignRole('hr');
+        $this->actingAs($hrUser)
+            ->get(route('penjualan.customer.export'))
+            ->assertForbidden();
+
+        $viewer = User::factory()->create();
+        $viewer->givePermissionTo('penjualan.view');
+        $this->actingAs($viewer)
+            ->get(route('penjualan.customer.export'))
+            ->assertOk();
+
+        $salesUser = User::factory()->create();
+        $salesUser->assignRole('penjualan');
+        $this->actingAs($salesUser);
+
+        $customerA = Customer::factory()->create([
+            'code' => 'CUST-201',
+            'name' => 'PT Eco Furnitur Sejahtera',
+        ]);
+        $customerB = Customer::factory()->create([
+            'code' => 'CUST-202',
+            'name' => 'CV Sirkular Mandiri',
+        ]);
+
+        SalesOrder::factory()->confirmed()->create([
+            'customer_id' => $customerA->id,
+            'total_amount' => 3000000,
+        ]);
+        SalesOrder::factory()->cancelled()->create([
+            'customer_id' => $customerA->id,
+            'total_amount' => 5000000,
+        ]);
+
+        $this->get(route('penjualan.customer.show', $customerA))
+            ->assertOk()
+            ->assertSee('Total Belanja Aktif')
+            ->assertSee('3.000.000');
+
+        $response = $this->get(route('penjualan.customer.export', ['cari' => 'CUST-201']));
+
+        $response->assertOk();
+        $this->assertStringContainsString('text/csv', (string) $response->headers->get('content-type'));
+        $this->assertStringContainsString('attachment', (string) $response->headers->get('content-disposition'));
+
+        $csv = $response->streamedContent();
+        $this->assertStringContainsString('Kode Customer', $csv);
+        $this->assertStringContainsString($customerA->code, $csv);
+        $this->assertStringContainsString('3000000', $csv);
+        $this->assertStringNotContainsString($customerB->code, $csv);
+    }
 }

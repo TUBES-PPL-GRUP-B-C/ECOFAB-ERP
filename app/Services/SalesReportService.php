@@ -66,6 +66,22 @@ class SalesReportService
     }
 
     /**
+     * Susun query Customer sesuai pencarian beserta jumlah dan total belanja SO aktif.
+     *
+     * @return Builder<Customer>
+     */
+    public function buildCustomerQuery(Request $request): Builder
+    {
+        return Customer::search($request->cari, ['code', 'name', 'phone', 'email', 'address'])
+            ->withCount('salesOrders')
+            ->withSum(
+                ['salesOrders as active_sales_sum' => fn (Builder $query) => $query->where('status', '!=', 'cancelled')],
+                'total_amount'
+            )
+            ->orderBy('code');
+    }
+
+    /**
      * Susun query Sales Order sesuai pencarian, filter status/customer, dan rentang tanggal.
      *
      * @return Builder<SalesOrder>
@@ -133,6 +149,38 @@ class SalesReportService
             ->with(['salesOrder.customer', 'warehouse', 'invoice'])
             ->orderByDesc('delivery_date')
             ->orderByDesc('id');
+    }
+
+    /**
+     * Ekspor daftar Customer terfilter ke file CSV.
+     */
+    public function exportCustomersCsv(Request $request): StreamedResponse
+    {
+        $customers = $this->buildCustomerQuery($request)->get();
+        $filename = 'laporan-customer-' . now()->format('Ymd-His') . '.csv';
+
+        return $this->streamCsv(
+            $filename,
+            [
+                'Kode Customer',
+                'Nama Customer',
+                'Telepon',
+                'Email',
+                'Alamat',
+                'Jumlah SO',
+                'Total Belanja Aktif (Rp)',
+            ],
+            $customers,
+            static fn (Customer $customer): array => [
+                $customer->code,
+                $customer->name,
+                $customer->phone ?? '-',
+                $customer->email ?? '-',
+                $customer->address ?? '-',
+                $customer->sales_orders_count ?? 0,
+                (float) ($customer->active_sales_sum ?? 0),
+            ]
+        );
     }
 
     /**

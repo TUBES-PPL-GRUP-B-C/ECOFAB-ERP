@@ -19,6 +19,29 @@
         </x-slot:actions>
     </x-page-header>
 
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <x-stat-card
+            title="Total Sales Order"
+            :value="$customerSummary['total_orders'] ?? 0"
+            subtext="Seluruh pesanan tercatat"
+        />
+        <x-stat-card
+            title="SO Dikonfirmasi"
+            :value="$customerSummary['confirmed_orders'] ?? 0"
+            subtext="Siap proses pengiriman"
+        />
+        <x-stat-card
+            title="Total Belanja Aktif"
+            :value="format_rupiah($customerSummary['total_spent'] ?? 0)"
+            subtext="Di luar SO dibatalkan"
+        />
+        <x-stat-card
+            title="Invoice Belum Lunas"
+            :value="$customerSummary['unpaid_invoices'] ?? 0"
+            subtext="Menunggu pelunasan"
+        />
+    </div>
+
     <x-card title="Informasi Customer" subtitle="Identitas dan kontak pelanggan.">
         <dl class="grid gap-4 sm:grid-cols-3 text-sm">
             <div>

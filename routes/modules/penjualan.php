@@ -18,6 +18,7 @@ Route::middleware(['auth', 'permission:penjualan.view'])->group(function () {
 
     // FR-19 Kelola Customer
     Route::get('/customer', [CustomerController::class, 'index'])->name('penjualan.customer.index');
+    Route::get('/customer/export', [CustomerController::class, 'exportCsv'])->name('penjualan.customer.export');
     Route::get('/customer/create', [CustomerController::class, 'create'])
         ->middleware('permission:penjualan.create')->name('penjualan.customer.create');
     Route::post('/customer', [CustomerController::class, 'store'])
