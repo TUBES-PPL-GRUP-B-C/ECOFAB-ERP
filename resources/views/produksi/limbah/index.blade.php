@@ -84,11 +84,16 @@
                                         <a href="{{ route('produksi.limbah.edit', $wasteRecord) }}" class="text-xs font-semibold text-brand-800 hover:text-brand-950" aria-label="Ubah limbah {{ $wasteRecord->waste_type }}">Ubah</a>
                                     @endcan
                                     @can('produksi.delete')
-                                        <form action="{{ route('produksi.limbah.destroy', $wasteRecord) }}" method="POST" onsubmit="return confirm('Hapus catatan limbah ini? Tindakan ini tidak dapat dibatalkan.');">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="text-xs font-semibold text-rose-600 hover:text-rose-800" aria-label="Hapus limbah {{ $wasteRecord->waste_type }}">Hapus</button>
-                                        </form>
+                                        <x-confirm-delete
+                                            :action="route('produksi.limbah.destroy', $wasteRecord)"
+                                            title="Hapus Catatan Limbah"
+                                            :itemName="$wasteRecord->waste_type . ' (' . number_format((float) $wasteRecord->weight_kg, 3, ',', '.') . ' kg)'"
+                                            message="Catatan limbah produksi ini akan dihapus secara permanen. Tindakan ini tidak dapat dibatalkan."
+                                            buttonClass="text-xs font-semibold text-rose-600 hover:text-rose-800"
+                                            buttonText="Hapus"
+                                            confirmText="Ya, Hapus Limbah"
+                                            :ariaLabel="'Hapus limbah ' . $wasteRecord->waste_type"
+                                        />
                                     @endcan
                                 @endif
                             </div>

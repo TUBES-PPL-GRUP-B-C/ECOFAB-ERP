@@ -72,11 +72,15 @@
     @if ($canManage)
         @can('produksi.delete')
             <x-card title="Hapus Catatan Limbah" subtitle="Catatan yang dihapus tidak dapat dikembalikan.">
-                <form action="{{ route('produksi.limbah.destroy', $wasteRecord) }}" method="POST" onsubmit="return confirm('Hapus catatan limbah ini? Tindakan ini tidak dapat dibatalkan.');">
-                    @csrf
-                    @method('DELETE')
-                    <button type="submit" class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-100">Hapus Limbah</button>
-                </form>
+                <x-confirm-delete
+                    :action="route('produksi.limbah.destroy', $wasteRecord)"
+                    title="Hapus Catatan Limbah"
+                    :itemName="$wasteRecord->waste_type . ' (' . number_format((float) $wasteRecord->weight_kg, 3, ',', '.') . ' kg)'"
+                    message="Catatan limbah produksi ini akan dihapus secara permanen. Tindakan ini tidak dapat dibatalkan."
+                    buttonClass="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-100"
+                    buttonText="Hapus Limbah"
+                    confirmText="Ya, Hapus Limbah"
+                />
             </x-card>
         @endcan
     @endif
