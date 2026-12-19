@@ -18,9 +18,11 @@ class EcoPassportBrowserTest extends DuskTestCase
             'status' => 'completed',
         ]);
 
-        $this->browse(function (Browser $browser) use ($workOrder): void {
-            $this->signIn($browser, 'produksi');
-            $browser->visitRoute('passport.index')
+        $staff = $this->userWithRole('produksi');
+
+        $this->browse(function (Browser $browser) use ($workOrder, $staff): void {
+            $browser->loginAs($staff)
+                ->visitRoute('passport.index')
                 ->select('work_order_id', (string) $workOrder->id)
                 ->press('Simpan draft')
                 ->waitForText('Draft Eco-Passport berhasil dibuat.');

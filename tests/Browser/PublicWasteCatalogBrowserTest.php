@@ -16,7 +16,8 @@ class PublicWasteCatalogBrowserTest extends DuskTestCase
         $other = $this->listing('Logam katalog Dusk');
 
         $this->browse(function (Browser $browser) use ($published, $draft, $other): void {
-            $browser->visitRoute('public.bursa.index')
+            $browser->logout()
+                ->visitRoute('public.bursa.index')
                 ->assertSeeLink($published->category)
                 ->assertSeeLink($other->category)
                 ->assertDontSee($draft->category)

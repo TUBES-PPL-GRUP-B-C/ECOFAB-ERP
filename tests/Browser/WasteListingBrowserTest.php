@@ -15,9 +15,11 @@ class WasteListingBrowserTest extends DuskTestCase
         $source = $this->wasteSource();
         $category = 'Kayu listing Dusk';
 
-        $this->browse(function (Browser $browser) use ($source, $category): void {
-            $this->signIn($browser, 'penjualan');
-            $browser->visitRoute('bursa.listing.create')
+        $staff = $this->userWithRole('penjualan');
+
+        $this->browse(function (Browser $browser) use ($source, $category, $staff): void {
+            $browser->loginAs($staff)
+                ->visitRoute('bursa.listing.create')
                 ->select('waste_record_id', (string) $source->id)
                 ->type('category', $category)
                 ->type('price_per_kg', '1500')

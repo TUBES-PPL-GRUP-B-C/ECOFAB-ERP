@@ -14,8 +14,11 @@ class WasteOrderBrowserTest extends DuskTestCase
     {
         $listing = $this->listing('Kayu order Dusk');
 
-        $this->browse(function (Browser $browser) use ($listing): void {
-            $browser->visitRoute('public.bursa.order.create', ['listing' => $listing->id])
+        $admin = $this->userWithRole('admin');
+
+        $this->browse(function (Browser $browser) use ($listing, $admin): void {
+            $browser->logout()
+                ->visitRoute('public.bursa.order.create', ['listing' => $listing->id])
                 ->type('buyer_name', 'Pembeli Uji Dusk')
                 ->type('buyer_contact', 'buyer@example.test')
                 ->type('requested_weight', '2')
@@ -27,8 +30,8 @@ class WasteOrderBrowserTest extends DuskTestCase
             $this->assertSame('pending', $order->status);
             $this->assertSame('10.000', $listing->refresh()->available_weight);
 
-            $this->signIn($browser, 'admin');
-            $browser->visitRoute('bursa.order.show', [$order->id])
+            $browser->loginAs($admin)
+                ->visitRoute('bursa.order.show', [$order->id])
                 ->assertSee('Menunggu persetujuan')
                 ->press('Setujui pesanan')
                 ->waitForText('Disetujui');

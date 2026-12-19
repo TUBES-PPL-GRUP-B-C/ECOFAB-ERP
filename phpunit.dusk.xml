@@ -3,7 +3,8 @@
          xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
          bootstrap="vendor/autoload.php"
          colors="true"
-         cacheResult="false">
+>
+    <!-- Environment (database, port, dll.) diatur di tests/DuskTestCase.php. -->
     <testsuites>
         <testsuite name="Browser">
             <directory>tests/Browser</directory>

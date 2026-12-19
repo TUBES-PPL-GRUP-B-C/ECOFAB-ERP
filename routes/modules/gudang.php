@@ -39,13 +39,15 @@ Route::middleware(['auth', 'permission:gudang.view'])->group(function () {
         ->middleware('permission:gudang.create')->name('gudang.gudang.create');
     Route::post('/gudang', [WarehouseController::class, 'store'])
         ->middleware('permission:gudang.create')->name('gudang.gudang.store');
-    Route::get('/gudang/{gudang}', [WarehouseController::class, 'show'])->name('gudang.gudang.show');
-    Route::get('/gudang/{gudang}/edit', [WarehouseController::class, 'edit'])
-        ->middleware('permission:gudang.update')->name('gudang.gudang.edit');
-    Route::put('/gudang/{gudang}', [WarehouseController::class, 'update'])
-        ->middleware('permission:gudang.update')->name('gudang.gudang.update');
-    Route::delete('/gudang/{gudang}', [WarehouseController::class, 'destroy'])
-        ->middleware('permission:gudang.delete')->name('gudang.gudang.destroy');
+    Route::prefix('/gudang/{gudang}')->group(function () {
+        Route::get('/', [WarehouseController::class, 'show'])->name('gudang.gudang.show');
+        Route::get('edit', [WarehouseController::class, 'edit'])
+            ->middleware('permission:gudang.update')->name('gudang.gudang.edit');
+        Route::put('/', [WarehouseController::class, 'update'])
+            ->middleware('permission:gudang.update')->name('gudang.gudang.update');
+        Route::delete('/', [WarehouseController::class, 'destroy'])
+            ->middleware('permission:gudang.delete')->name('gudang.gudang.destroy');
+    });
 
     // FR-10: Kelola Material
     Route::get('/material', [MaterialController::class, 'index'])->name('gudang.material.index');
@@ -54,13 +56,15 @@ Route::middleware(['auth', 'permission:gudang.view'])->group(function () {
         ->middleware('permission:gudang.create')->name('gudang.material.create');
     Route::post('/material', [MaterialController::class, 'store'])
         ->middleware('permission:gudang.create')->name('gudang.material.store');
-    Route::get('/material/{material}', [MaterialController::class, 'show'])->name('gudang.material.show');
-    Route::get('/material/{material}/edit', [MaterialController::class, 'edit'])
-        ->middleware('permission:gudang.update')->name('gudang.material.edit');
-    Route::put('/material/{material}', [MaterialController::class, 'update'])
-        ->middleware('permission:gudang.update')->name('gudang.material.update');
-    Route::delete('/material/{material}', [MaterialController::class, 'destroy'])
-        ->middleware('permission:gudang.delete')->name('gudang.material.destroy');
+    Route::prefix('/material/{material}')->group(function () {
+        Route::get('/', [MaterialController::class, 'show'])->name('gudang.material.show');
+        Route::get('edit', [MaterialController::class, 'edit'])
+            ->middleware('permission:gudang.update')->name('gudang.material.edit');
+        Route::put('/', [MaterialController::class, 'update'])
+            ->middleware('permission:gudang.update')->name('gudang.material.update');
+        Route::delete('/', [MaterialController::class, 'destroy'])
+            ->middleware('permission:gudang.delete')->name('gudang.material.destroy');
+    });
 
     // FR-11: Kelola Mutasi Stok
     Route::get('/mutasi', [StockMovementController::class, 'index'])->name('gudang.mutasi.index');
@@ -69,13 +73,15 @@ Route::middleware(['auth', 'permission:gudang.view'])->group(function () {
         ->middleware('permission:gudang.create')->name('gudang.mutasi.create');
     Route::post('/mutasi', [StockMovementController::class, 'store'])
         ->middleware('permission:gudang.create')->name('gudang.mutasi.store');
-    Route::get('/mutasi/{mutasi}', [StockMovementController::class, 'show'])->name('gudang.mutasi.show');
-    Route::get('/mutasi/{mutasi}/edit', [StockMovementController::class, 'edit'])
-        ->middleware('permission:gudang.update')->name('gudang.mutasi.edit');
-    Route::put('/mutasi/{mutasi}', [StockMovementController::class, 'update'])
-        ->middleware('permission:gudang.update')->name('gudang.mutasi.update');
-    Route::delete('/mutasi/{mutasi}', [StockMovementController::class, 'destroy'])
-        ->middleware('permission:gudang.delete')->name('gudang.mutasi.destroy');
+    Route::prefix('/mutasi/{mutasi}')->group(function () {
+        Route::get('/', [StockMovementController::class, 'show'])->name('gudang.mutasi.show');
+        Route::get('/edit', [StockMovementController::class, 'edit'])
+            ->middleware('permission:gudang.update')->name('gudang.mutasi.edit');
+        Route::put('/', [StockMovementController::class, 'update'])
+            ->middleware('permission:gudang.update')->name('gudang.mutasi.update');
+        Route::delete('/', [StockMovementController::class, 'destroy'])
+            ->middleware('permission:gudang.delete')->name('gudang.mutasi.destroy');
+    });
 
     // FR-08: Kelola Penerimaan Barang (GRN)
     Route::get('/grn', [GoodsReceiptController::class, 'index'])->name('gudang.grn.index');
@@ -83,12 +89,14 @@ Route::middleware(['auth', 'permission:gudang.view'])->group(function () {
         ->middleware('permission:gudang.create')->name('gudang.grn.create');
     Route::post('/grn', [GoodsReceiptController::class, 'store'])
         ->middleware('permission:gudang.create')->name('gudang.grn.store');
-    Route::get('/grn/{grn}', [GoodsReceiptController::class, 'show'])->name('gudang.grn.show');
-    Route::get('/grn/{grn}/cetak', [GoodsReceiptController::class, 'print'])->name('gudang.grn.print');
-    Route::get('/grn/{grn}/edit', [GoodsReceiptController::class, 'edit'])
-        ->middleware('permission:gudang.update')->name('gudang.grn.edit');
-    Route::put('/grn/{grn}', [GoodsReceiptController::class, 'update'])
-        ->middleware('permission:gudang.update')->name('gudang.grn.update');
-    Route::delete('/grn/{grn}', [GoodsReceiptController::class, 'destroy'])
-        ->middleware('permission:gudang.delete')->name('gudang.grn.destroy');
+    Route::prefix('/grn/{grn}')->group(function () {
+        Route::get('/', [GoodsReceiptController::class, 'show'])->name('gudang.grn.show');
+        Route::get('cetak', [GoodsReceiptController::class, 'print'])->name('gudang.grn.print');
+        Route::get('edit', [GoodsReceiptController::class, 'edit'])
+            ->middleware('permission:gudang.update')->name('gudang.grn.edit');
+        Route::put('/', [GoodsReceiptController::class, 'update'])
+            ->middleware('permission:gudang.update')->name('gudang.grn.update');
+        Route::delete('/', [GoodsReceiptController::class, 'destroy'])
+            ->middleware('permission:gudang.delete')->name('gudang.grn.destroy');
+    });
 });

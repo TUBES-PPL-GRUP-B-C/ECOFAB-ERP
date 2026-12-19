@@ -19,6 +19,24 @@
                 @endif
             @endcan
             @can('penjualan.update')
+                @if ($salesOrder->status === 'draft')
+                    <form action="{{ route('penjualan.so.confirm', $salesOrder) }}" method="POST" class="inline">
+                        @csrf
+                        @method('PATCH')
+                        <button type="submit" class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">
+                            Konfirmasi SO
+                        </button>
+                    </form>
+                @endif
+                @if ($salesOrder->status !== 'cancelled' && ! $salesOrder->hasDeliveries())
+                    <form action="{{ route('penjualan.so.cancel', $salesOrder) }}" method="POST" class="inline">
+                        @csrf
+                        @method('PATCH')
+                        <button type="submit" class="rounded-lg border border-rose-300 bg-white px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50">
+                            Batalkan SO
+                        </button>
+                    </form>
+                @endif
                 @if ($salesOrder->isEditable())
                     <a href="{{ route('penjualan.so.edit', $salesOrder) }}" class="rounded-lg bg-brand-800 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-900">
                         Ubah Sales Order
