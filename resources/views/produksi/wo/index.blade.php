@@ -71,11 +71,16 @@
                                     @endcan
                                     @can('produksi.delete')
                                         @if ($workOrder->materials_count === 0 && $workOrder->waste_records_count === 0)
-                                            <form action="{{ route('produksi.wo.destroy', $workOrder) }}" method="POST" onsubmit="return confirm('Hapus Work Order Draft ini? Tindakan ini tidak dapat dibatalkan.');">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="text-xs font-semibold text-rose-600 hover:text-rose-800" aria-label="Hapus {{ $workOrder->wo_number }}">Hapus</button>
-                                            </form>
+                                            <x-confirm-delete
+                                                :action="route('produksi.wo.destroy', $workOrder)"
+                                                title="Hapus Work Order Draft"
+                                                :itemName="$workOrder->wo_number . ' — ' . $workOrder->product_name"
+                                                message="Work Order Draft ini akan dihapus secara permanen. Tindakan ini tidak dapat dibatalkan."
+                                                buttonClass="text-xs font-semibold text-rose-600 hover:text-rose-800"
+                                                buttonText="Hapus"
+                                                confirmText="Ya, Hapus Work Order"
+                                                :ariaLabel="'Hapus ' . $workOrder->wo_number"
+                                            />
                                         @endif
                                     @endcan
                                 @endif
