@@ -9,6 +9,7 @@ use Facebook\WebDriver\Remote\DesiredCapabilities;
 use Facebook\WebDriver\Remote\RemoteWebDriver;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\DB;
+use Laravel\Dusk\Browser;
 use Laravel\Dusk\TestCase as BaseTestCase;
 use PHPUnit\Framework\Attributes\BeforeClass;
 use RuntimeException;
@@ -50,6 +51,8 @@ abstract class DuskTestCase extends BaseTestCase
             '--lang=id-ID',
             '--disable-search-engine-choice-screen',
             '--disable-smooth-scrolling',
+            '--disable-features=PasswordLeakDetection',
+            '--guest',
             // Font eksternal diblokir agar hasil test tidak bergantung internet.
             '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE '.self::HOST,
         ];
@@ -58,11 +61,18 @@ abstract class DuskTestCase extends BaseTestCase
             array_push($arguments, '--headless=new', '--disable-gpu');
         }
 
+        $options = (new ChromeOptions())->addArguments($arguments);
+        $options->setExperimentalOption('prefs', [
+            'credentials_enable_service' => false,
+            'profile.password_manager_enabled' => false,
+            'profile.password_manager_leak_detection' => false,
+        ]);
+
         return RemoteWebDriver::create(
             'http://'.self::HOST.':'.self::DRIVER_PORT,
             DesiredCapabilities::chrome()->setCapability(
                 ChromeOptions::CAPABILITY,
-                (new ChromeOptions())->addArguments($arguments)
+                $options
             )
         );
     }
@@ -73,6 +83,36 @@ abstract class DuskTestCase extends BaseTestCase
         $user->assignRole($role);
 
         return $user;
+    }
+
+    protected function loginViaForm(Browser $browser, string $email, string $password = 'password123'): void
+    {
+        $browser->logout()
+            ->visit('/login')
+            ->waitFor('input[name="email"]')
+            ->type('email', $email)
+            ->type('password', $password)
+            ->click('button[type="submit"]')
+            ->waitForLocation('/dashboard');
+    }
+
+    protected function setInputValue(Browser $browser, string $selector, string $value): void
+    {
+        $browser->script([
+            sprintf(
+                "const el = document.querySelector(%s); if (el) { el.value = %s; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }",
+                json_encode($selector),
+                json_encode($value)
+            ),
+        ]);
+    }
+
+    protected function confirmDeleteModal(Browser $browser, string $triggerSelector = '[data-delete-trigger]'): void
+    {
+        $browser->waitFor($triggerSelector)
+            ->click($triggerSelector)
+            ->waitFor('#ecofab-delete-modal:not(.hidden)')
+            ->click('#ecofab-delete-confirm-btn');
     }
 
     /** Pengaman: hentikan test sebelum menyentuh database selain milik Dusk. */
