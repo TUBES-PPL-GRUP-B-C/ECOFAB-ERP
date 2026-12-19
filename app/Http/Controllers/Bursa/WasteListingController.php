@@ -8,6 +8,7 @@ use App\Models\WasteRecord;
 use App\Services\WasteListingInventory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -45,7 +46,7 @@ class WasteListingController extends Controller
         $validated = $request->validate($this->rules());
         $attributes = collect($validated)->except(['photo', 'publication_status'])->all();
         if ($request->hasFile('photo')) {
-            $attributes['photo_path'] = $request->file('photo')->store('waste-listings', 'public');
+            $attributes['photo_path'] = $this->storePhoto($request->file('photo'));
         }
         try {
             DB::transaction(function () use ($attributes, $validated) {
@@ -87,7 +88,7 @@ class WasteListingController extends Controller
         $validated = $request->validate($this->rules(true));
         $attributes = collect($validated)->except(['photo', 'publication_status'])->all();
         if ($request->hasFile('photo')) {
-            $attributes['photo_path'] = $request->file('photo')->store('waste-listings', 'public');
+            $attributes['photo_path'] = $this->storePhoto($request->file('photo'));
         }
         try {
             $oldPhoto = DB::transaction(function () use ($listing, $attributes, $validated) {
@@ -151,6 +152,17 @@ class WasteListingController extends Controller
             throw ValidationException::withMessages(['waste_record_id' => 'Pilih catatan limbah berstatus Tersedia atau Terdaftar di Bursa.']);
         }
         $this->inventory->assertAllocation($source, (string) $attributes['available_weight'], $exceptListingId);
+    }
+
+    private function storePhoto(UploadedFile $photo): string
+    {
+        $path = $photo->store('waste-listings', 'public');
+
+        if ($path === false) {
+            throw ValidationException::withMessages(['photo' => 'Foto gagal disimpan. Pilih foto dan coba lagi.']);
+        }
+
+        return $path;
     }
 
     private function isManagedPhoto(?string $path): bool

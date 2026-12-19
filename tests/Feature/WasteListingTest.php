@@ -8,6 +8,7 @@ use App\Models\WasteRecord;
 use App\Models\WorkOrder;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -290,6 +291,38 @@ class WasteListingTest extends TestCase
         Storage::disk('public')->assertMissing($oldPhoto);
         Storage::disk('public')->assertExists($newPhoto);
         $this->get("/bursa/listing/{$listing->id}")->assertSee(Storage::disk('public')->url($newPhoto));
+    }
+
+    public function test_storage_failure_does_not_create_or_change_a_listing(): void
+    {
+        $this->createWasteRecordFixture();
+        $disk = Storage::fake('public');
+        $this->actingAs($this->commercialUser());
+        $this->post('/bursa/listing', [
+            ...$this->attributes(),
+            'photo' => UploadedFile::fake()->image('original.jpg'),
+        ])->assertRedirect('/bursa/listing');
+        $listing = WasteListing::firstOrFail();
+
+        $failingDisk = $this->mock(FilesystemAdapter::class);
+        $failingDisk->shouldReceive('putFileAs')->twice()->andReturn(false);
+        Storage::set('public', $failingDisk);
+
+        $createForm = '/bursa/listing/create';
+        $this->from($createForm)->post('/bursa/listing', [
+            ...$this->attributes(),
+            'photo' => UploadedFile::fake()->image('new.jpg'),
+        ])->assertRedirect($createForm)->assertSessionHasErrors('photo');
+        $this->assertDatabaseCount('waste_listings', 1);
+
+        $editForm = "/bursa/listing/{$listing->id}/edit";
+        $this->from($editForm)->put("/bursa/listing/{$listing->id}", [
+            ...$this->attributes(),
+            'category' => 'Serbuk Kayu',
+            'photo' => UploadedFile::fake()->image('replacement.jpg'),
+        ])->assertRedirect($editForm)->assertSessionHasErrors('photo');
+        $this->assertSame($listing->getAttributes(), $listing->fresh()->getAttributes());
+        $disk->assertExists($listing->photo_path);
     }
 
     public function test_delete_blocks_existing_orders_and_cleans_only_managed_photo(): void
