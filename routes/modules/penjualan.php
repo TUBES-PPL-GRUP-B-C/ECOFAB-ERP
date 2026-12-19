@@ -66,7 +66,13 @@ Route::middleware(['auth', 'permission:penjualan.view'])->group(function () {
         ->middleware('permission:penjualan.update')->name('penjualan.pengiriman.update');
     Route::delete('/pengiriman/{pengiriman}', [DeliveryController::class, 'destroy'])
         ->middleware('permission:penjualan.delete')->name('penjualan.pengiriman.destroy');
+    Route::patch('/pengiriman/{pengiriman}/kirim', [DeliveryController::class, 'markShipped'])
+        ->middleware('permission:penjualan.update')->name('penjualan.pengiriman.ship');
+    Route::patch('/pengiriman/{pengiriman}/terkirim', [DeliveryController::class, 'markDelivered'])
+        ->middleware('permission:penjualan.update')->name('penjualan.pengiriman.deliver');
 
     Route::get('/invoice/{invoice}/pdf', [DeliveryController::class, 'printInvoice'])
         ->name('penjualan.invoice.pdf');
+    Route::patch('/invoice/{invoice}/lunasi', [DeliveryController::class, 'markInvoicePaid'])
+        ->middleware('permission:penjualan.update')->name('penjualan.invoice.pay');
 });
