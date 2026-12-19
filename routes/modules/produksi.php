@@ -23,30 +23,33 @@ Route::middleware(['auth', 'permission:produksi.view'])->group(function () {
     Route::get('/mesin', [MachineController::class, 'index'])->name('produksi.mesin.index');
     Route::get('/mesin/create', [MachineController::class, 'create'])->middleware('permission:produksi.create')->name('produksi.mesin.create');
     Route::post('/mesin', [MachineController::class, 'store'])->middleware('permission:produksi.create')->name('produksi.mesin.store');
-    Route::get('/mesin/{mesin}', [MachineController::class, 'show'])->name('produksi.mesin.show');
-    Route::get('/mesin/{mesin}/edit', [MachineController::class, 'edit'])->middleware('permission:produksi.update')->name('produksi.mesin.edit');
-    Route::put('/mesin/{mesin}', [MachineController::class, 'update'])->middleware('permission:produksi.update')->name('produksi.mesin.update');
-    Route::delete('/mesin/{mesin}', [MachineController::class, 'destroy'])->middleware('permission:produksi.delete')->name('produksi.mesin.destroy');
+    $mesinDetail = '/mesin/{mesin}';
+    Route::get($mesinDetail, [MachineController::class, 'show'])->name('produksi.mesin.show');
+    Route::get($mesinDetail . '/edit', [MachineController::class, 'edit'])->middleware('permission:produksi.update')->name('produksi.mesin.edit');
+    Route::put($mesinDetail, [MachineController::class, 'update'])->middleware('permission:produksi.update')->name('produksi.mesin.update');
+    Route::delete($mesinDetail, [MachineController::class, 'destroy'])->middleware('permission:produksi.delete')->name('produksi.mesin.destroy');
 
     // FR-14: Kelola Produk Jadi
     Route::get('/produk', [ProductController::class, 'index'])->name('produksi.produk.index');
     Route::get('/produk/create', [ProductController::class, 'create'])->middleware('permission:produksi.create')->name('produksi.produk.create');
     Route::post('/produk', [ProductController::class, 'store'])->middleware('permission:produksi.create')->name('produksi.produk.store');
-    Route::get('/produk/{produk}', [ProductController::class, 'show'])->name('produksi.produk.show');
-    Route::get('/produk/{produk}/edit', [ProductController::class, 'edit'])->middleware('permission:produksi.update')->name('produksi.produk.edit');
-    Route::put('/produk/{produk}', [ProductController::class, 'update'])->middleware('permission:produksi.update')->name('produksi.produk.update');
-    Route::delete('/produk/{produk}', [ProductController::class, 'destroy'])->middleware('permission:produksi.delete')->name('produksi.produk.destroy');
+    $produkDetail = '/produk/{produk}';
+    Route::get($produkDetail, [ProductController::class, 'show'])->name('produksi.produk.show');
+    Route::get($produkDetail . '/edit', [ProductController::class, 'edit'])->middleware('permission:produksi.update')->name('produksi.produk.edit');
+    Route::put($produkDetail, [ProductController::class, 'update'])->middleware('permission:produksi.update')->name('produksi.produk.update');
+    Route::delete($produkDetail, [ProductController::class, 'destroy'])->middleware('permission:produksi.delete')->name('produksi.produk.destroy');
 
     // FR-15: Green BoM Master-Detail & FR-16 Kalkulasi Karbon
     Route::get('/bom', [GreenBomController::class, 'index'])->name('produksi.bom.index');
     Route::get('/bom/create', [GreenBomController::class, 'create'])->middleware('permission:produksi.create')->name('produksi.bom.create');
     Route::post('/bom', [GreenBomController::class, 'store'])->middleware('permission:produksi.create')->name('produksi.bom.store');
-    Route::get('/bom/{bom}', [GreenBomController::class, 'show'])->name('produksi.bom.show');
-    Route::get('/bom/{bom}/edit', [GreenBomController::class, 'edit'])->middleware('permission:produksi.update')->name('produksi.bom.edit');
-    Route::put('/bom/{bom}', [GreenBomController::class, 'update'])->middleware('permission:produksi.update')->name('produksi.bom.update');
-    Route::delete('/bom/{bom}', [GreenBomController::class, 'destroy'])->middleware('permission:produksi.delete')->name('produksi.bom.destroy');
-    Route::post('/bom/{bom}/versi-baru', [GreenBomController::class, 'createVersion'])->middleware('permission:produksi.create')->name('produksi.bom.versions.store');
-    Route::post('/bom/{bom}/hitung', [GreenBomController::class, 'hitung'])->middleware('permission:produksi.update')->name('produksi.bom.hitung');
+    $bomDetail = '/bom/{bom}';
+    Route::get($bomDetail, [GreenBomController::class, 'show'])->name('produksi.bom.show');
+    Route::get($bomDetail . '/edit', [GreenBomController::class, 'edit'])->middleware('permission:produksi.update')->name('produksi.bom.edit');
+    Route::put($bomDetail, [GreenBomController::class, 'update'])->middleware('permission:produksi.update')->name('produksi.bom.update');
+    Route::delete($bomDetail, [GreenBomController::class, 'destroy'])->middleware('permission:produksi.delete')->name('produksi.bom.destroy');
+    Route::post($bomDetail . '/versi-baru', [GreenBomController::class, 'createVersion'])->middleware('permission:produksi.create')->name('produksi.bom.versions.store');
+    Route::post($bomDetail . '/hitung', [GreenBomController::class, 'hitung'])->middleware('permission:produksi.update')->name('produksi.bom.hitung');
 
     // Modul Work Order (Rekan Tim)
     Route::get('/wo', [WorkOrderController::class, 'index'])->name('produksi.wo.index');

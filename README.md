@@ -202,3 +202,23 @@ composer run lint:fix
 # Membangun bundle aset produksi
 npm run build
 ```
+
+### Pengujian Browser (Laravel Dusk)
+
+Test browser untuk Faktor Emisi, Mesin, Produk, Green BoM, dan Kalkulasi Karbon (FR-12 s.d. FR-16) ada di `tests/Browser`. Google Chrome harus terpasang.
+
+```bash
+# Sekali saja, dan setiap kali Chrome naik versi
+php artisan dusk:chrome-driver --detect
+
+# Aset harus sudah dibangun
+npm run build
+
+# Menjalankan semua test browser
+php artisan dusk
+
+# Satu modul saja, dengan jendela Chrome terlihat
+php artisan dusk tests/Browser/GreenBomTest.php --browse
+```
+
+Dusk menyalakan server sendiri di port 8089 dengan database SQLite sementara, jadi `.env` dan database lokal tidak tersentuh. Screenshot kegagalan tersimpan di `tests/Browser/screenshots`.

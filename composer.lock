@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b41d02b66b91c7e9e76ff202ea204927",
+    "content-hash": "ef4cc01aefeaa5e1fd78721d3a1629f0",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -7006,8 +7006,7 @@
             "support": {
                 "source": "https://github.com/laravel/dusk/tree/v8.9.0"
             },
-            "time": "2026-11-14T19:58:11+00:00",
-            "published-time": "2026-11-17T15:15:28+00:00"
+            "time": "2026-11-14T19:58:11+00:00"
         },
         {
             "name": "laravel/pail",
@@ -7642,8 +7641,7 @@
                 "issues": "https://github.com/php-webdriver/php-webdriver/issues",
                 "source": "https://github.com/php-webdriver/php-webdriver/tree/1.16.0"
             },
-            "time": "2025-12-28T23:57:40+00:00",
-            "published-time": "2025-12-28T23:58:24+00:00"
+            "time": "2025-12-28T23:57:40+00:00"
         },
         {
             "name": "phpunit/php-code-coverage",
@@ -9260,5 +9258,5 @@
         "php": "^8.2"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.11.0"
+    "plugin-api-version": "2.9.0"
 }
