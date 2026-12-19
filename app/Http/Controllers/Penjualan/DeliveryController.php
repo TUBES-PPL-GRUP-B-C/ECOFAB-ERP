@@ -241,6 +241,72 @@ class DeliveryController extends Controller
         });
     }
 
+    public function markShipped(Delivery $pengiriman): RedirectResponse
+    {
+        return DB::transaction(function () use ($pengiriman): RedirectResponse {
+            $locked = Delivery::query()->lockForUpdate()->findOrFail($pengiriman->id);
+
+            if ($locked->status !== 'draft') {
+                return redirect()
+                    ->route('penjualan.pengiriman.show', $locked)
+                    ->with('error', 'Hanya pengiriman berstatus Draft yang dapat ditandai Dikirim.');
+            }
+
+            $locked->update(['status' => 'shipped']);
+            $this->stockDispatcher->deductForDelivery($locked);
+
+            return redirect()
+                ->route('penjualan.pengiriman.show', $locked)
+                ->with('success', "Pengiriman {$locked->delivery_number} berhasil ditandai Dikirim.");
+        });
+    }
+
+    public function markDelivered(Delivery $pengiriman): RedirectResponse
+    {
+        return DB::transaction(function () use ($pengiriman): RedirectResponse {
+            $locked = Delivery::query()->lockForUpdate()->findOrFail($pengiriman->id);
+
+            if (! in_array($locked->status, ['draft', 'shipped'], true)) {
+                return redirect()
+                    ->route('penjualan.pengiriman.show', $locked)
+                    ->with('error', 'Hanya pengiriman berstatus Draft atau Dikirim yang dapat ditandai Terkirim.');
+            }
+
+            $locked->update(['status' => 'delivered']);
+            $this->stockDispatcher->deductForDelivery($locked);
+
+            return redirect()
+                ->route('penjualan.pengiriman.show', $locked)
+                ->with('success', "Pengiriman {$locked->delivery_number} berhasil ditandai Terkirim.");
+        });
+    }
+
+    public function markInvoicePaid(Request $request, Invoice $invoice): RedirectResponse
+    {
+        $validated = $request->validate([
+            'paid_at' => ['nullable', 'date'],
+        ]);
+
+        return DB::transaction(function () use ($invoice, $validated): RedirectResponse {
+            $locked = Invoice::query()->lockForUpdate()->findOrFail($invoice->id);
+            $redirect = $locked->delivery_id
+                ? redirect()->route('penjualan.pengiriman.show', $locked->delivery_id)
+                : redirect()->route('penjualan.pengiriman.index');
+
+            if ($locked->payment_status === 'paid') {
+                return $redirect->with('error', 'Invoice sudah berstatus Lunas.');
+            }
+
+            if ($locked->payment_status === 'cancelled') {
+                return $redirect->with('error', 'Invoice yang sudah dibatalkan tidak dapat dilunasi.');
+            }
+
+            $this->invoiceService->updatePaymentStatus($locked, 'paid', $validated['paid_at'] ?? null);
+
+            return $redirect->with('success', "Invoice {$locked->invoice_number} berhasil ditandai Lunas.");
+        });
+    }
+
     public function printInvoice(Invoice $invoice): Response
     {
         return $this->invoiceService->generatePdf($invoice);

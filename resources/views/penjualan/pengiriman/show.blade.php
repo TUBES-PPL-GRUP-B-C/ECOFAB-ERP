@@ -20,6 +20,24 @@
                 </a>
             @endif
             @can('penjualan.update')
+                @if ($delivery->status === 'draft')
+                    <form action="{{ route('penjualan.pengiriman.ship', $delivery) }}" method="POST" class="inline">
+                        @csrf
+                        @method('PATCH')
+                        <button type="submit" class="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800">
+                            Tandai Dikirim
+                        </button>
+                    </form>
+                @endif
+                @if (in_array($delivery->status, ['draft', 'shipped'], true))
+                    <form action="{{ route('penjualan.pengiriman.deliver', $delivery) }}" method="POST" class="inline">
+                        @csrf
+                        @method('PATCH')
+                        <button type="submit" class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">
+                            Tandai Terkirim
+                        </button>
+                    </form>
+                @endif
                 @if ($delivery->isEditable())
                     <a href="{{ route('penjualan.pengiriman.edit', $delivery) }}" class="rounded-lg bg-brand-800 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-900">
                         Ubah Pengiriman
@@ -99,6 +117,19 @@
 
     @if ($delivery->invoice)
         <x-card title="Informasi Invoice Penjualan">
+            @if ($delivery->invoice->payment_status === 'unpaid')
+                @can('penjualan.update')
+                    <x-slot:actions>
+                        <form action="{{ route('penjualan.invoice.pay', $delivery->invoice) }}" method="POST" class="inline">
+                            @csrf
+                            @method('PATCH')
+                            <button type="submit" class="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800">
+                                Tandai Lunas
+                            </button>
+                        </form>
+                    </x-slot:actions>
+                @endcan
+            @endif
             <dl class="grid gap-4 sm:grid-cols-5 text-sm">
                 <div>
                     <dt class="text-xs font-semibold uppercase tracking-wider text-slate-400">Nomor Invoice</dt>
