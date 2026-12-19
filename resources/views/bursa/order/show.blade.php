@@ -35,11 +35,16 @@
                     <a href="{{ route('bursa.order.edit', $order) }}" class="rounded-lg bg-brand-800 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-900">Edit pesanan</a>
                 @endcan
                 @can('bursa.delete')
-                    <form action="{{ route('bursa.order.destroy', $order) }}" method="POST">
-                        @csrf
-                        @method('DELETE')
-                        <button type="submit" class="rounded-lg border border-rose-300 px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50">Batalkan pesanan</button>
-                    </form>
+                    <x-confirm-delete
+                        :action="route('bursa.order.destroy', $order)"
+                        title="Batalkan Pesanan Limbah"
+                        :itemName="'Pesanan #' . $order->id . ' — ' . $order->buyer_name"
+                        message="Apakah Anda yakin ingin membatalkan pesanan limbah ini? Status pesanan akan diubah menjadi dibatalkan."
+                        buttonClass="rounded-lg border border-rose-300 px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50"
+                        buttonText="Batalkan pesanan"
+                        confirmText="Ya, Batalkan Pesanan"
+                        cancelText="Kembali"
+                    />
                 @endcan
             </div>
         @endif
