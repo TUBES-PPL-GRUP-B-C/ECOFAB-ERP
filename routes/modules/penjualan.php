@@ -45,6 +45,10 @@ Route::middleware(['auth', 'permission:penjualan.view'])->group(function () {
         ->middleware('permission:penjualan.update')->name('penjualan.so.update');
     Route::delete('/so/{so}', [SalesOrderController::class, 'destroy'])
         ->middleware('permission:penjualan.delete')->name('penjualan.so.destroy');
+    Route::patch('/so/{so}/konfirmasi', [SalesOrderController::class, 'confirm'])
+        ->middleware('permission:penjualan.update')->name('penjualan.so.confirm');
+    Route::patch('/so/{so}/batal', [SalesOrderController::class, 'cancel'])
+        ->middleware('permission:penjualan.update')->name('penjualan.so.cancel');
 
     // FR-21 Kelola Pengiriman (Surat Jalan) & Invoice PDF
     Route::get('/pengiriman', [DeliveryController::class, 'index'])->name('penjualan.pengiriman.index');

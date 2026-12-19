@@ -170,6 +170,58 @@ class SalesOrderController extends Controller
             ->with('success', "Sales Order {$number} berhasil dihapus.");
     }
 
+    public function confirm(SalesOrder $so): RedirectResponse
+    {
+        return DB::transaction(function () use ($so): RedirectResponse {
+            $locked = SalesOrder::query()->with('items')->lockForUpdate()->findOrFail($so->id);
+
+            if ($locked->status !== 'draft') {
+                return redirect()
+                    ->route('penjualan.so.show', $locked)
+                    ->with('error', 'Hanya Sales Order berstatus Draft yang dapat dikonfirmasi.');
+            }
+
+            $this->stockChecker->assertAvailable(
+                $locked->items->map(fn ($item): array => [
+                    'product_id' => $item->product_id,
+                    'product_name' => $item->product_name,
+                    'qty' => $item->qty,
+                ])->all()
+            );
+
+            $locked->update(['status' => 'confirmed']);
+
+            return redirect()
+                ->route('penjualan.so.show', $locked)
+                ->with('success', "Sales Order {$locked->so_number} berhasil dikonfirmasi.");
+        });
+    }
+
+    public function cancel(SalesOrder $so): RedirectResponse
+    {
+        return DB::transaction(function () use ($so): RedirectResponse {
+            $locked = SalesOrder::query()->lockForUpdate()->findOrFail($so->id);
+
+            if ($locked->hasDeliveries()) {
+                return redirect()
+                    ->route('penjualan.so.show', $locked)
+                    ->with('error', 'Sales Order yang sudah memiliki pengiriman tidak dapat dibatalkan.');
+            }
+
+            if ($locked->status === 'cancelled') {
+                return redirect()
+                    ->route('penjualan.so.show', $locked)
+                    ->with('error', 'Sales Order sudah berstatus Dibatalkan.');
+            }
+
+            $locked->update(['status' => 'cancelled']);
+
+            return redirect()
+                ->route('penjualan.so.show', $locked)
+                ->with('success', "Sales Order {$locked->so_number} berhasil dibatalkan.");
+        });
+    }
+
     /**
      * Simpan item SO dan hitung subtotal + total di server (harga tidak diterima dari client).
      *
