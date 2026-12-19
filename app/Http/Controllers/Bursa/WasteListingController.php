@@ -85,8 +85,11 @@ class WasteListingController extends Controller
     public function update(Request $request, WasteListing $listing): RedirectResponse
     {
         $this->ensureWasteRecordsAvailable();
-        $validated = $request->validate($this->rules(true));
-        $attributes = collect($validated)->except(['photo', 'publication_status'])->all();
+        $validated = $request->validate([
+            ...$this->rules(true),
+            'original_available_weight' => ['sometimes', 'required', 'numeric', 'min:0', 'max:999999999.999', 'decimal:0,3'],
+        ]);
+        $attributes = collect($validated)->except(['photo', 'publication_status', 'original_available_weight'])->all();
         if ($request->hasFile('photo')) {
             $attributes['photo_path'] = $this->storePhoto($request->file('photo'));
         }
@@ -97,6 +100,12 @@ class WasteListingController extends Controller
                     ->orderBy('id')->lockForUpdate()->get();
                 $locked = WasteListing::query()->lockForUpdate()->findOrFail($listing->id);
                 abort_if($locked->waste_record_id !== $listing->waste_record_id, 409, 'Sumber listing berubah. Muat ulang halaman.');
+                if (isset($validated['original_available_weight'])
+                    && bccomp($locked->available_weight, (string) $validated['original_available_weight'], 3) !== 0) {
+                    throw ValidationException::withMessages([
+                        'original_available_weight' => 'Stok listing telah berubah. Periksa berat terbaru sebelum menyimpan kembali.',
+                    ]);
+                }
                 if ($locked->waste_record_id !== (int) $attributes['waste_record_id']
                     && DB::table('waste_orders')->where('waste_listing_id', $locked->id)->exists()) {
                     throw ValidationException::withMessages(['waste_record_id' => 'Sumber listing yang memiliki riwayat pesanan tidak dapat diganti.']);
@@ -112,6 +121,11 @@ class WasteListingController extends Controller
         } catch (\Throwable $exception) {
             if (isset($attributes['photo_path'])) {
                 Storage::disk('public')->delete($attributes['photo_path']);
+            }
+            if ($exception instanceof ValidationException && isset($exception->errors()['original_available_weight'])) {
+                return redirect()->route('bursa.listing.edit', $listing)
+                    ->withErrors(['available_weight' => $exception->errors()['original_available_weight']])
+                    ->withInput($request->only(['waste_record_id', 'category', 'price_per_kg', 'publication_status']));
             }
             throw $exception;
         }

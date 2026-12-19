@@ -6,8 +6,9 @@
 
     @can('passport.create')
         <x-card title="Buat Draft Eco-Passport">
+            @include('passport._work_order_search', ['searchAction' => route('passport.index')])
             @if ($workOrders->isEmpty())
-                <p class="text-sm text-slate-600">Belum ada Work Order selesai yang bisa dipilih.</p>
+                <p class="text-sm text-slate-600">{{ $workOrderSearch === '' ? 'Belum ada Work Order selesai yang bisa dipilih.' : 'Tidak ada Work Order selesai yang cocok.' }}</p>
                 @error('work_order_id')
                     <p class="mt-1.5 text-sm text-red-600">{{ $message }}</p>
                 @enderror
@@ -21,7 +22,7 @@
                             @error('work_order_id') aria-invalid="true" aria-describedby="work_order_id_error" @enderror>
                             <option value="">Pilih Work Order</option>
                             @foreach ($workOrders as $workOrder)
-                                <option value="{{ $workOrder->id }}" @selected(old('work_order_id') === (string) $workOrder->id)>
+                                <option value="{{ $workOrder->id }}" @selected(in_array(old('work_order_id'), [$workOrder->id, (string) $workOrder->id], true))>
                                     {{ $workOrder->wo_number }} — {{ $workOrder->product_name }}
                                 </option>
                             @endforeach

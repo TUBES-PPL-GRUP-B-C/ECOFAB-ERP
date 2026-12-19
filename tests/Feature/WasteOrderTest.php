@@ -247,7 +247,11 @@ class WasteOrderTest extends TestCase
         $secondBefore = $second->getRawOriginal();
         $this->actingAs($this->user('admin'))->post($this->decisionUrl($first), ['action' => 'approve'])
             ->assertRedirect();
-        $this->post($this->decisionUrl($second), ['action' => 'approve'])->assertConflict();
+        $this->post($this->decisionUrl($second), ['action' => 'approve'])->assertConflict()
+            ->assertViewIs('bursa.order.show')
+            ->assertSee('Keputusan belum disimpan.')
+            ->assertSee('Stok limbah tidak mencukupi.')
+            ->assertSee('Stok listing saat ini');
         $this->assertSame('1.125', $listing->fresh()->available_weight);
         $this->assertSame($secondBefore, $second->fresh()->getRawOriginal());
         $this->assertSame('5.125', $listing->wasteRecord->fresh()->weight_kg);

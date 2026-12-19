@@ -16,22 +16,24 @@ class EcoPassportController extends Controller
 {
     public function index(Request $request): View|RedirectResponse
     {
+        $canCreate = $request->user()->can('passport.create');
+        $workOrderSearch = $canCreate ? $this->workOrderSearch($request) : '';
+        $searchParams = $workOrderSearch === '' ? [] : ['work_order_search' => $workOrderSearch];
         $passports = EcoPassport::with('workOrder:id,wo_number,product_name')
             ->latest('id')
-            ->paginate(10);
+            ->paginate(10)
+            ->appends($searchParams);
 
         if ($passports->currentPage() > $passports->lastPage()) {
             $page = $passports->lastPage();
+            $pageParams = $page === 1 ? [] : ['page' => $page];
 
-            return redirect()->route('passport.index', $page === 1 ? [] : ['page' => $page]);
+            return redirect()->route('passport.index', $pageParams + $searchParams);
         }
 
-        $workOrders = collect();
-        if ($request->user()->can('passport.create')) {
-            $workOrders = $this->completedWorkOrders();
-        }
+        $workOrders = $canCreate ? $this->completedWorkOrders($workOrderSearch) : collect();
 
-        return view('passport.index', compact('passports', 'workOrders'));
+        return view('passport.index', compact('passports', 'workOrders', 'workOrderSearch'));
     }
 
     public function store(Request $request, EcoPassportService $service): RedirectResponse
@@ -49,11 +51,14 @@ class EcoPassportController extends Controller
         return view('passport.show', compact('passport', 'qrImage'));
     }
 
-    public function edit(EcoPassport $passport): View
+    public function edit(Request $request, EcoPassport $passport): View
     {
         abort_unless($passport->isDraft(), 409, 'Hanya draft Eco-Passport yang dapat diubah.');
 
-        return view('passport.edit', ['passport' => $passport, 'workOrders' => $this->completedWorkOrders()]);
+        $workOrderSearch = $this->workOrderSearch($request);
+        $workOrders = $this->completedWorkOrders($workOrderSearch, $passport->work_order_id);
+
+        return view('passport.edit', compact('passport', 'workOrders', 'workOrderSearch'));
     }
 
     public function update(Request $request, EcoPassport $passport, EcoPassportService $service): RedirectResponse
@@ -85,11 +90,31 @@ class EcoPassportController extends Controller
         return redirect()->route('passport.index')->with('success', 'Eco-Passport berhasil ditarik.');
     }
 
-    private function completedWorkOrders(): Collection
+    private function workOrderSearch(Request $request): string
     {
-        return WorkOrder::where('status', 'completed')
+        $validated = $request->validate(['work_order_search' => ['nullable', 'string', 'max:100']]);
+
+        return trim($validated['work_order_search'] ?? '');
+    }
+
+    private function completedWorkOrders(string $search, ?int $currentId = null): Collection
+    {
+        $query = WorkOrder::where('status', 'completed')->select(['id', 'wo_number', 'product_name']);
+        $matches = (clone $query)
+            ->when($search !== '', fn ($query) => $query->whereAny(['wo_number', 'product_name'], 'like', "%{$search}%"))
             ->orderByDesc('id')
-            ->get(['id', 'wo_number', 'product_name']);
+            ->limit(25)
+            ->get();
+
+        $selectedId = filter_var(old('work_order_id', $currentId), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($selectedId !== false && ! $matches->contains('id', $selectedId)) {
+            $selected = $query->find($selectedId);
+            if ($selected !== null) {
+                $matches->prepend($selected);
+            }
+        }
+
+        return $matches;
     }
 
     private function validatedWorkOrder(Request $request): WorkOrder

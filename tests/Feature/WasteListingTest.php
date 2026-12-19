@@ -737,6 +737,46 @@ class WasteListingTest extends TestCase
         $this->assertDatabaseCount('waste_orders', 1);
     }
 
+    public function test_open_edit_form_cannot_restore_stock_after_an_order_is_approved(): void
+    {
+        Storage::fake('public');
+        $this->createWasteRecordFixture();
+        $listing = WasteListing::create(array_replace($this->attributes(), ['available_weight' => 4]));
+        $listing->forceFill(['status' => 'published'])->save();
+        $order = $this->createOrder($listing);
+        $editor = $this->commercialUser();
+        $edit = route('bursa.listing.edit', $listing);
+        $update = route('bursa.listing.update', $listing);
+        $this->actingAs($editor)->get($edit)->assertOk()
+            ->assertSee('name="original_available_weight" value="4.000"', false);
+
+        $admin = User::factory()->create()->assignRole('admin');
+        $this->actingAs($admin)->post(route('bursa.order.approve', $order), ['action' => 'approve'])
+            ->assertRedirect(route('bursa.order.show', $order));
+
+        $payload = array_replace($this->attributes(), [
+            'category' => 'Kayu olahan',
+            'available_weight' => '4.000',
+            'original_available_weight' => '4.000',
+        ]);
+        $this->actingAs($editor)->from($edit)->put($update, [
+            ...$payload,
+            'photo' => UploadedFile::fake()->image('baru.png'),
+        ])->assertRedirect($edit)->assertSessionHasErrors('available_weight');
+        $this->assertSame('3.000', $listing->fresh()->available_weight);
+        $this->assertSame('Kayu', $listing->fresh()->category);
+        $this->assertSame([], Storage::disk('public')->allFiles());
+
+        $this->get($edit)->assertOk()->assertSee('name="original_available_weight" value="3.000"', false)
+            ->assertSee('value="Kayu olahan"', false);
+        $this->put($update, array_replace($payload, [
+            'available_weight' => '3.000',
+            'original_available_weight' => '3.000',
+        ]))->assertRedirect(route('bursa.listing.index'));
+        $this->assertSame('3.000', $listing->fresh()->available_weight);
+        $this->assertSame('Kayu olahan', $listing->fresh()->category);
+    }
+
     private function createOrder(WasteListing $listing, string $status = 'pending', string $weight = '1.000'): int
     {
         return DB::table('waste_orders')->insertGetId([

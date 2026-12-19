@@ -22,16 +22,9 @@ class PublicWasteCatalogController extends Controller
 
         // Category options must not reveal draft or unavailable listings.
         $categories = $this->publicListings()->select('category')->distinct()->orderBy('category')->pluck('category');
-        $query = $this->publicListings();
-
-        // The shared search scope treats "0" as empty; keep it searchable here.
-        if ($search === '0') {
-            $query->where('category', 'LIKE', '%0%');
-        } else {
-            $query->search($search, ['category']);
-        }
-
-        $listings = $query->filter(['category' => $category])
+        $listings = $this->publicListings()
+            ->search($search, ['category'])
+            ->filter(['category' => $category])
             ->orderByDesc('id')
             ->paginate(12)
             ->appends(array_filter(['cari' => $search, 'category' => $category], fn ($value) => $value !== ''));
