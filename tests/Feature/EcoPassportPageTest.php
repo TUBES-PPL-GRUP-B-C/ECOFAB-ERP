@@ -321,6 +321,33 @@ class EcoPassportPageTest extends TestCase
         }
     }
 
+    public function test_batch_picker_limits_results_and_can_find_older_completed_work_orders(): void
+    {
+        $older = $this->workOrder('completed');
+        $passport = app(EcoPassportService::class)->createDraft($older);
+        $unfinished = $this->workOrder('in_progress');
+        $latest = null;
+        for ($i = 1; $i <= 26; $i++) {
+            $latest = WorkOrder::create([
+                'wo_number' => 'WO-NEW-'.$i,
+                'product_name' => 'Produk terbaru',
+                'target_quantity' => '10.00',
+                'status' => 'completed',
+            ]);
+        }
+
+        $this->actingAs(User::factory()->create()->assignRole('produksi'));
+        $this->get(route('passport.index'))->assertOk()
+            ->assertViewHas('workOrders', fn ($items) => $items->count() === 25 && ! $items->contains($older));
+        $this->get(route('passport.index', ['work_order_search' => $older->product_name]))->assertOk()
+            ->assertViewHas('workOrders', fn ($items) => $items->modelKeys() === [$older->id]);
+        $this->get(route('passport.index', ['work_order_search' => $unfinished->wo_number]))->assertOk()
+            ->assertSee('Tidak ada Work Order selesai yang cocok.');
+        $this->get(route('passport.edit', ['passport' => $passport, 'work_order_search' => $latest->wo_number]))->assertOk()
+            ->assertViewHas('workOrders', fn ($items) => $items->modelKeys() === [$older->id, $latest->id])
+            ->assertSee('value="'.$older->id.'" selected', false);
+    }
+
     private function workOrder(string $status): WorkOrder
     {
         return WorkOrder::create([

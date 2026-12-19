@@ -8,6 +8,7 @@ use App\Models\WasteRecord;
 use App\Models\WorkOrder;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -290,6 +291,38 @@ class WasteListingTest extends TestCase
         Storage::disk('public')->assertMissing($oldPhoto);
         Storage::disk('public')->assertExists($newPhoto);
         $this->get("/bursa/listing/{$listing->id}")->assertSee(Storage::disk('public')->url($newPhoto));
+    }
+
+    public function test_storage_failure_does_not_create_or_change_a_listing(): void
+    {
+        $this->createWasteRecordFixture();
+        $disk = Storage::fake('public');
+        $this->actingAs($this->commercialUser());
+        $this->post('/bursa/listing', [
+            ...$this->attributes(),
+            'photo' => UploadedFile::fake()->image('original.jpg'),
+        ])->assertRedirect('/bursa/listing');
+        $listing = WasteListing::firstOrFail();
+
+        $failingDisk = $this->mock(FilesystemAdapter::class);
+        $failingDisk->shouldReceive('putFileAs')->twice()->andReturn(false);
+        Storage::set('public', $failingDisk);
+
+        $createForm = '/bursa/listing/create';
+        $this->from($createForm)->post('/bursa/listing', [
+            ...$this->attributes(),
+            'photo' => UploadedFile::fake()->image('new.jpg'),
+        ])->assertRedirect($createForm)->assertSessionHasErrors('photo');
+        $this->assertDatabaseCount('waste_listings', 1);
+
+        $editForm = "/bursa/listing/{$listing->id}/edit";
+        $this->from($editForm)->put("/bursa/listing/{$listing->id}", [
+            ...$this->attributes(),
+            'category' => 'Serbuk Kayu',
+            'photo' => UploadedFile::fake()->image('replacement.jpg'),
+        ])->assertRedirect($editForm)->assertSessionHasErrors('photo');
+        $this->assertSame($listing->getAttributes(), $listing->fresh()->getAttributes());
+        $disk->assertExists($listing->photo_path);
     }
 
     public function test_delete_blocks_existing_orders_and_cleans_only_managed_photo(): void
@@ -702,6 +735,46 @@ class WasteListingTest extends TestCase
             ->assertViewHas('listings', fn ($items) => $items->isEmpty());
         $this->get(route('public.bursa.show', $listing->id))->assertNotFound();
         $this->assertDatabaseCount('waste_orders', 1);
+    }
+
+    public function test_open_edit_form_cannot_restore_stock_after_an_order_is_approved(): void
+    {
+        Storage::fake('public');
+        $this->createWasteRecordFixture();
+        $listing = WasteListing::create(array_replace($this->attributes(), ['available_weight' => 4]));
+        $listing->forceFill(['status' => 'published'])->save();
+        $order = $this->createOrder($listing);
+        $editor = $this->commercialUser();
+        $edit = route('bursa.listing.edit', $listing);
+        $update = route('bursa.listing.update', $listing);
+        $this->actingAs($editor)->get($edit)->assertOk()
+            ->assertSee('name="original_available_weight" value="4.000"', false);
+
+        $admin = User::factory()->create()->assignRole('admin');
+        $this->actingAs($admin)->post(route('bursa.order.approve', $order), ['action' => 'approve'])
+            ->assertRedirect(route('bursa.order.show', $order));
+
+        $payload = array_replace($this->attributes(), [
+            'category' => 'Kayu olahan',
+            'available_weight' => '4.000',
+            'original_available_weight' => '4.000',
+        ]);
+        $this->actingAs($editor)->from($edit)->put($update, [
+            ...$payload,
+            'photo' => UploadedFile::fake()->image('baru.png'),
+        ])->assertRedirect($edit)->assertSessionHasErrors('available_weight');
+        $this->assertSame('3.000', $listing->fresh()->available_weight);
+        $this->assertSame('Kayu', $listing->fresh()->category);
+        $this->assertSame([], Storage::disk('public')->allFiles());
+
+        $this->get($edit)->assertOk()->assertSee('name="original_available_weight" value="3.000"', false)
+            ->assertSee('value="Kayu olahan"', false);
+        $this->put($update, array_replace($payload, [
+            'available_weight' => '3.000',
+            'original_available_weight' => '3.000',
+        ]))->assertRedirect(route('bursa.listing.index'));
+        $this->assertSame('3.000', $listing->fresh()->available_weight);
+        $this->assertSame('Kayu olahan', $listing->fresh()->category);
     }
 
     private function createOrder(WasteListing $listing, string $status = 'pending', string $weight = '1.000'): int

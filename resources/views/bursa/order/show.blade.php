@@ -20,12 +20,22 @@
             </ul>
         </div>
     @endif
+    @isset($decisionError)
+        <div role="alert" class="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+            <p class="font-semibold">Keputusan belum disimpan.</p>
+            <p>{{ $decisionError }}</p>
+            <a href="{{ route('bursa.order.show', $order) }}" class="font-semibold underline">Muat ulang detail pesanan</a>
+        </div>
+    @endisset
     <x-card title="Data pesanan">
         <dl class="grid min-w-0 gap-5 text-sm sm:grid-cols-2">
             <div><dt class="font-semibold text-slate-600">Nama pemesan</dt><dd>{{ $order->buyer_name }}</dd></div>
             <div><dt class="font-semibold text-slate-600">Kontak pemesan</dt><dd>{{ $order->buyer_contact }}</dd></div>
             <div><dt class="font-semibold text-slate-600">Limbah</dt><dd>{{ $order->listing?->category ?? 'Listing tidak tersedia' }}</dd></div>
             <div><dt class="font-semibold text-slate-600">Berat pesanan</dt><dd>{{ $order->requested_weight }} kg</dd></div>
+            @if ($order->status === 'pending' && $order->listing)
+                <div><dt class="font-semibold text-slate-600">Stok listing saat ini</dt><dd>{{ $order->listing->available_weight }} kg</dd></div>
+            @endif
             <div><dt class="font-semibold text-slate-600">Harga per kg saat pengajuan</dt><dd>Rp {{ $order->price_per_kg }}</dd></div>
             <div><dt class="font-semibold text-slate-600">Status</dt><dd>{{ $statusLabels[$order->status] ?? $order->status }}</dd></div>
         </dl>
@@ -65,7 +75,7 @@
                     @csrf
                     <div class="space-y-1.5">
                         <label for="reason" class="block text-sm font-semibold text-slate-700">Alasan keputusan (opsional)</label>
-                        <textarea id="reason" name="reason" rows="3" maxlength="500" aria-invalid="{{ $errors->has('reason') ? 'true' : 'false' }}" @error('reason') aria-describedby="reason_error" @enderror class="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20">{{ is_scalar(old('reason')) ? (string) old('reason') : '' }}</textarea>
+                        <textarea id="reason" name="reason" rows="3" maxlength="500" aria-invalid="{{ $errors->has('reason') ? 'true' : 'false' }}" @error('reason') aria-describedby="reason_error" @enderror class="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20">{{ is_scalar(old('reason', $decisionReason ?? '')) ? old('reason', $decisionReason ?? '') : '' }}</textarea>
                         @error('reason')
                             <p id="reason_error" role="alert" class="text-sm text-rose-600">{{ $message }}</p>
                         @enderror

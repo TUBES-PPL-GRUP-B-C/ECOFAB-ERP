@@ -8,7 +8,9 @@ use App\Models\WasteOrder;
 use App\Services\WasteOrderService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class WasteOrderController extends Controller
 {
@@ -80,13 +82,24 @@ class WasteOrderController extends Controller
         return redirect()->route('bursa.order.show', $order)->with('success', 'Pesanan dibatalkan. Riwayat tetap tersimpan.');
     }
 
-    public function approve(Request $request, WasteOrder $order, WasteOrderService $service): RedirectResponse
+    public function approve(Request $request, WasteOrder $order, WasteOrderService $service): RedirectResponse|Response
     {
         $data = $request->validate([
             'action' => ['required', 'in:approve,reject'],
             'reason' => ['nullable', 'string', 'max:500'],
         ]);
-        $service->decide($order, $request->user(), $data['action'], $data['reason'] ?? null);
+        try {
+            $service->decide($order, $request->user(), $data['action'], $data['reason'] ?? null);
+        } catch (HttpException $exception) {
+            if ($exception->getStatusCode() !== 409 || $request->expectsJson()) {
+                throw $exception;
+            }
+
+            return response($this->show($order->refresh())->with([
+                'decisionError' => $exception->getMessage(),
+                'decisionReason' => $data['reason'] ?? '',
+            ]), 409);
+        }
 
         return redirect()->route('bursa.order.show', $order)->with('success', $data['action'] === 'approve' ? 'Pesanan disetujui dan stok diperbarui.' : 'Pesanan ditolak tanpa pengurangan stok.');
     }

@@ -9,6 +9,7 @@
     </x-page-header>
 
     <x-card title="Work Order / batch">
+        @include('passport._work_order_search', ['searchAction' => route('passport.edit', $passport)])
         <form method="POST" action="{{ route('passport.update', $passport) }}" class="space-y-4">
             @csrf
             @method('PUT')

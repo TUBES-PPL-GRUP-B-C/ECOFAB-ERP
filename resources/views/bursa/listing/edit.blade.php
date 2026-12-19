@@ -18,6 +18,7 @@
             <form action="{{ route('bursa.listing.update', $listing) }}" method="POST" enctype="multipart/form-data" class="space-y-5">
                 @csrf
                 @method('PUT')
+                <input type="hidden" name="original_available_weight" value="{{ $formValue('original_available_weight', $listing->available_weight) }}">
                 <div class="space-y-1.5">
                     <label for="waste_record_id" class="block text-xs font-semibold text-slate-700">Limbah produksi <span class="text-rose-500">*</span></label>
                     <select id="waste_record_id" name="waste_record_id" required aria-invalid="{{ $errors->has('waste_record_id') ? 'true' : 'false' }}" class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 @error('waste_record_id') border-rose-500 @enderror">
