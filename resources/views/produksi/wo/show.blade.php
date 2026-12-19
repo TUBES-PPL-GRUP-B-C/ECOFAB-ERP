@@ -161,11 +161,15 @@
         @can('produksi.delete')
             <x-card title="Hapus Work Order" subtitle="Hanya Draft tanpa referensi bahan atau limbah yang dapat dihapus.">
                 @if ($workOrder->materials_count === 0 && $workOrder->waste_records_count === 0)
-                    <form action="{{ route('produksi.wo.destroy', $workOrder) }}" method="POST" onsubmit="return confirm('Hapus Work Order Draft ini? Tindakan ini tidak dapat dibatalkan.');">
-                        @csrf
-                        @method('DELETE')
-                        <button type="submit" class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-100">Hapus Draft</button>
-                    </form>
+                    <x-confirm-delete
+                        :action="route('produksi.wo.destroy', $workOrder)"
+                        title="Hapus Work Order Draft"
+                        :itemName="$workOrder->wo_number . ' — ' . $workOrder->product_name"
+                        message="Work Order Draft ini akan dihapus secara permanen. Tindakan ini tidak dapat dibatalkan."
+                        buttonClass="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-100"
+                        buttonText="Hapus Draft"
+                        confirmText="Ya, Hapus Draft"
+                    />
                 @else
                     <p class="text-sm text-slate-600">Work Order ini memiliki referensi bahan atau limbah sehingga tidak dapat dihapus.</p>
                 @endif
