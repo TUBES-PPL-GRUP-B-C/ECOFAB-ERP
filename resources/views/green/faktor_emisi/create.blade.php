@@ -48,6 +48,7 @@
                 <x-form-input
                     name="value_kg_co2e"
                     type="number"
+                    step="0.00001"
                     label="Nilai Faktor Emisi (kg CO₂e)"
                     :required="true"
                     placeholder="Contoh: 0.81234"
