@@ -181,4 +181,16 @@ class MachineTest extends TestCase
 
         return $user;
     }
+
+    public function test_decimal_step_is_rendered_on_the_number_input(): void
+    {
+        $this->withViewErrors([]);
+
+        // Tanpa atribut step di <input>, browser menolak daya desimal seperti 3.5.
+        $this->blade('<x-form-input name="power_kw" type="number" step="0.001" class="col-span-2" />')
+            ->assertSee('<div class="space-y-1.5 col-span-2">', false);
+
+        $html = (string) $this->blade('<x-form-input name="power_kw" type="number" step="0.001" />');
+        $this->assertMatchesRegularExpression('/<input[^>]*step="0\.001"/', $html);
+    }
 }
