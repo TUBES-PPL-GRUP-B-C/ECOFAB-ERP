@@ -243,41 +243,51 @@ class DeliveryController extends Controller
 
     public function markShipped(Delivery $pengiriman): RedirectResponse
     {
-        return DB::transaction(function () use ($pengiriman): RedirectResponse {
-            $locked = Delivery::query()->lockForUpdate()->findOrFail($pengiriman->id);
-
-            if ($locked->status !== 'draft') {
-                return redirect()
-                    ->route('penjualan.pengiriman.show', $locked)
-                    ->with('error', 'Hanya pengiriman berstatus Draft yang dapat ditandai Dikirim.');
-            }
-
-            $locked->update(['status' => 'shipped']);
-            $this->stockDispatcher->deductForDelivery($locked);
-
-            return redirect()
-                ->route('penjualan.pengiriman.show', $locked)
-                ->with('success', "Pengiriman {$locked->delivery_number} berhasil ditandai Dikirim.");
-        });
+        return $this->transitionStatus(
+            $pengiriman,
+            ['draft'],
+            'shipped',
+            'Hanya pengiriman berstatus Draft yang dapat ditandai Dikirim.',
+            'Dikirim'
+        );
     }
 
     public function markDelivered(Delivery $pengiriman): RedirectResponse
     {
-        return DB::transaction(function () use ($pengiriman): RedirectResponse {
+        return $this->transitionStatus(
+            $pengiriman,
+            ['draft', 'shipped'],
+            'delivered',
+            'Hanya pengiriman berstatus Draft atau Dikirim yang dapat ditandai Terkirim.',
+            'Terkirim'
+        );
+    }
+
+    /**
+     * @param array<int, string> $allowedStatuses
+     */
+    private function transitionStatus(
+        Delivery $pengiriman,
+        array $allowedStatuses,
+        string $targetStatus,
+        string $invalidMessage,
+        string $successLabel
+    ): RedirectResponse {
+        return DB::transaction(function () use ($pengiriman, $allowedStatuses, $targetStatus, $invalidMessage, $successLabel): RedirectResponse {
             $locked = Delivery::query()->lockForUpdate()->findOrFail($pengiriman->id);
 
-            if (! in_array($locked->status, ['draft', 'shipped'], true)) {
+            if (! in_array($locked->status, $allowedStatuses, true)) {
                 return redirect()
                     ->route('penjualan.pengiriman.show', $locked)
-                    ->with('error', 'Hanya pengiriman berstatus Draft atau Dikirim yang dapat ditandai Terkirim.');
+                    ->with('error', $invalidMessage);
             }
 
-            $locked->update(['status' => 'delivered']);
+            $locked->update(['status' => $targetStatus]);
             $this->stockDispatcher->deductForDelivery($locked);
 
             return redirect()
                 ->route('penjualan.pengiriman.show', $locked)
-                ->with('success', "Pengiriman {$locked->delivery_number} berhasil ditandai Terkirim.");
+                ->with('success', "Pengiriman {$locked->delivery_number} berhasil ditandai {$successLabel}.");
         });
     }
 

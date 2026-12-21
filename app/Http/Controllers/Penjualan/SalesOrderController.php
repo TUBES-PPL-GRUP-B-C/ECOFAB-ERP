@@ -8,6 +8,7 @@ use App\Http\Requests\Penjualan\SalesOrderRequest;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\SalesOrder;
+use App\Models\SalesOrderItem;
 use App\Services\SalesReportService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -42,10 +43,8 @@ class SalesOrderController extends Controller
     public function create(): View
     {
         return view('penjualan.so.create', [
-            'customers' => Customer::orderBy('name')->get(['id', 'code', 'name']),
-            'products' => Product::orderBy('name')->get(['id', 'sku', 'name', 'unit', 'selling_price']),
+            ...$this->formOptions(),
             'soNumber' => SalesOrder::generateNumber(),
-            'stockIntegrated' => $this->stockChecker->isIntegrated(),
         ]);
     }
 
@@ -85,40 +84,22 @@ class SalesOrderController extends Controller
 
     public function edit(SalesOrder $so): View|RedirectResponse
     {
-        if ($so->hasDeliveries()) {
-            return redirect()
-                ->route('penjualan.so.show', $so)
-                ->with('error', 'Sales Order yang sudah memiliki pengiriman tidak dapat diubah.');
-        }
-
-        if (! $so->isEditable()) {
-            return redirect()
-                ->route('penjualan.so.show', $so)
-                ->with('error', 'Sales Order yang sudah dibatalkan tidak dapat diubah.');
+        if ($redirect = $this->ensureEditable($so)) {
+            return $redirect;
         }
 
         $so->load('items');
 
         return view('penjualan.so.edit', [
+            ...$this->formOptions(),
             'salesOrder' => $so,
-            'customers' => Customer::orderBy('name')->get(['id', 'code', 'name']),
-            'products' => Product::orderBy('name')->get(['id', 'sku', 'name', 'unit', 'selling_price']),
-            'stockIntegrated' => $this->stockChecker->isIntegrated(),
         ]);
     }
 
     public function update(SalesOrderRequest $request, SalesOrder $so): RedirectResponse
     {
-        if ($so->hasDeliveries()) {
-            return redirect()
-                ->route('penjualan.so.show', $so)
-                ->with('error', 'Sales Order yang sudah memiliki pengiriman tidak dapat diubah.');
-        }
-
-        if (! $so->isEditable()) {
-            return redirect()
-                ->route('penjualan.so.show', $so)
-                ->with('error', 'Sales Order yang sudah dibatalkan tidak dapat diubah.');
+        if ($redirect = $this->ensureEditable($so)) {
+            return $redirect;
         }
 
         $validated = $request->validated();
@@ -223,6 +204,35 @@ class SalesOrderController extends Controller
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    private function formOptions(): array
+    {
+        return [
+            'customers' => Customer::orderBy('name')->get(['id', 'code', 'name']),
+            'products' => Product::orderBy('name')->get(['id', 'sku', 'name', 'unit', 'selling_price']),
+            'stockIntegrated' => $this->stockChecker->isIntegrated(),
+        ];
+    }
+
+    private function ensureEditable(SalesOrder $so): ?RedirectResponse
+    {
+        if ($so->hasDeliveries()) {
+            return redirect()
+                ->route('penjualan.so.show', $so)
+                ->with('error', 'Sales Order yang sudah memiliki pengiriman tidak dapat diubah.');
+        }
+
+        if (! $so->isEditable()) {
+            return redirect()
+                ->route('penjualan.so.show', $so)
+                ->with('error', 'Sales Order yang sudah dibatalkan tidak dapat diubah.');
+        }
+
+        return null;
+    }
+
+    /**
      * Simpan item SO dan hitung subtotal + total di server (harga tidak diterima dari client).
      *
      * @param array<int, array<string, mixed>> $items
@@ -234,7 +244,7 @@ class SalesOrderController extends Controller
         foreach ($items as $item) {
             $qty = round((float) $item['qty'], 3);
             $unitPrice = round((float) $item['unit_price'], 2);
-            $subtotal = round($qty * $unitPrice, 2);
+            $subtotal = SalesOrderItem::calculateSubtotal($qty, $unitPrice);
             $total += $subtotal;
 
             $salesOrder->items()->create([
