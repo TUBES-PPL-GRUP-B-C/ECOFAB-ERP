@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Traits\InteractsWithSalesDocument;
 use App\Traits\Searchable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Invoice extends Model
 {
     use HasFactory;
+    use InteractsWithSalesDocument;
     use Searchable;
 
     public const PAYMENT_STATUSES = [
@@ -51,14 +53,9 @@ class Invoice extends Model
         return $this->belongsTo(Delivery::class);
     }
 
-    public function creator(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'created_by');
-    }
-
     public function getPaymentStatusLabelAttribute(): string
     {
-        return self::PAYMENT_STATUSES[$this->payment_status] ?? ucfirst((string) $this->payment_status);
+        return $this->resolveLabel(self::PAYMENT_STATUSES, $this->payment_status);
     }
 
     /**
@@ -73,20 +70,13 @@ class Invoice extends Model
         };
     }
 
-    /**
-     * Nomor Invoice berurutan per hari: INV-YYYYMMDD-001.
-     */
-    public static function generateNumber(): string
+    protected static function documentPrefix(): string
     {
-        $prefix = 'INV-' . now()->format('Ymd') . '-';
+        return 'INV';
+    }
 
-        $last = static::where('invoice_number', 'like', $prefix . '%')
-            ->orderByDesc('invoice_number')
-            ->lockForUpdate()
-            ->value('invoice_number');
-
-        $next = $last ? ((int) substr($last, -3)) + 1 : 1;
-
-        return $prefix . str_pad((string) $next, 3, '0', STR_PAD_LEFT);
+    protected static function documentNumberColumn(): string
+    {
+        return 'invoice_number';
     }
 }
