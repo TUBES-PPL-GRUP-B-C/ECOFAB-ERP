@@ -17,6 +17,7 @@
         table.items td { padding: 8px; border: 1px solid #cbd5e1; }
         .right { text-align: right !important; }
         .center { text-align: center !important; }
+        .total-row td { background: #f8fafc; font-weight: bold; font-size: 12px; color: #0f5132; }
         table.sign { width: 100%; margin-top: 36px; border-collapse: collapse; }
         table.sign td { width: 33.3%; text-align: center; vertical-align: top; padding-top: 8px; }
         .sign-line { margin-top: 56px; border-top: 1px solid #64748b; width: 75%; margin-left: auto; margin-right: auto; padding-top: 4px; font-size: 11px; }
@@ -54,6 +55,9 @@
                 <div>Tanggal Kirim: {{ format_tanggal($delivery->delivery_date) }}</div>
                 <div>Status: <strong>{{ $delivery->status_label }}</strong></div>
                 <div>No. Sales Order: {{ $delivery->salesOrder?->so_number ?? '-' }}</div>
+                @if ($delivery->invoice)
+                    <div>No. Invoice: <strong>{{ $delivery->invoice->invoice_number }}</strong></div>
+                @endif
                 <div>Gudang Asal: {{ $delivery->warehouse?->name ?? 'Semua Gudang' }}</div>
                 <div>Sopir: {{ $delivery->driver ?: '-' }}</div>
                 <div>No. Kendaraan: {{ $delivery->vehicle_no ?: '-' }}</div>
@@ -70,13 +74,20 @@
             </tr>
         </thead>
         <tbody>
-            @foreach ($delivery->salesOrder?->items ?? [] as $index => $item)
+            @php
+                $deliveryItems = $delivery->salesOrder?->items ?? collect();
+            @endphp
+            @foreach ($deliveryItems as $index => $item)
                 <tr>
                     <td class="center">{{ $index + 1 }}</td>
                     <td>{{ $item->product_name }}</td>
                     <td class="right">{{ format_angka($item->qty, 3) }}</td>
                 </tr>
             @endforeach
+            <tr class="total-row">
+                <td colspan="2" class="right">Total ({{ $deliveryItems->count() }} jenis produk)</td>
+                <td class="right">{{ format_angka((float) $deliveryItems->sum('qty'), 3) }}</td>
+            </tr>
         </tbody>
     </table>
 
