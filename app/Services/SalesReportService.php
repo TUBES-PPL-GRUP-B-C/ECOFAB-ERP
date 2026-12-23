@@ -15,6 +15,12 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class SalesReportService
 {
+    private const COL_CUSTOMER_NAME = 'Nama Customer';
+
+    private const COL_SO_NUMBER = 'Nomor SO';
+
+    private const CSV_CONTENT_TYPE = 'text/csv; charset=UTF-8';
+
     /**
      * Hitung ringkasan KPI modul penjualan secara keseluruhan.
      *
@@ -88,16 +94,10 @@ class SalesReportService
      */
     public function buildSalesOrderQuery(Request $request): Builder
     {
-        return SalesOrder::search($request->cari, ['so_number', 'notes', 'customer.name', 'customer.code'])
-            ->filter($request->only(['status', 'customer_id']))
-            ->when(
-                $request->filled('tanggal_dari'),
-                fn (Builder $query) => $query->whereDate('order_date', '>=', (string) $request->input('tanggal_dari'))
-            )
-            ->when(
-                $request->filled('tanggal_sampai'),
-                fn (Builder $query) => $query->whereDate('order_date', '<=', (string) $request->input('tanggal_sampai'))
-            )
+        $query = SalesOrder::search($request->cari, ['so_number', 'notes', 'customer.name', 'customer.code'])
+            ->filter($request->only(['status', 'customer_id']));
+
+        return $this->applyDateRange($query, $request, 'order_date')
             ->with('customer')
             ->withCount('items')
             ->orderByDesc('order_date')
@@ -111,7 +111,7 @@ class SalesReportService
      */
     public function buildDeliveryQuery(Request $request): Builder
     {
-        return Delivery::query()
+        $query = Delivery::query()
             ->when($request->filled('cari'), function (Builder $query) use ($request): void {
                 $term = trim((string) $request->cari);
 
@@ -137,15 +137,9 @@ class SalesReportService
                 $query->whereHas('invoice', function (Builder $invoiceQuery) use ($request): void {
                     $invoiceQuery->where('payment_status', $request->payment_status);
                 });
-            })
-            ->when(
-                $request->filled('tanggal_dari'),
-                fn (Builder $query) => $query->whereDate('delivery_date', '>=', (string) $request->input('tanggal_dari'))
-            )
-            ->when(
-                $request->filled('tanggal_sampai'),
-                fn (Builder $query) => $query->whereDate('delivery_date', '<=', (string) $request->input('tanggal_sampai'))
-            )
+            });
+
+        return $this->applyDateRange($query, $request, 'delivery_date')
             ->with(['salesOrder.customer', 'warehouse', 'invoice'])
             ->orderByDesc('delivery_date')
             ->orderByDesc('id');
@@ -163,7 +157,7 @@ class SalesReportService
             $filename,
             [
                 'Kode Customer',
-                'Nama Customer',
+                self::COL_CUSTOMER_NAME,
                 'Telepon',
                 'Email',
                 'Alamat',
@@ -194,19 +188,19 @@ class SalesReportService
         return $this->streamCsv(
             $filename,
             [
-                'Nomor SO',
+                self::COL_SO_NUMBER,
                 'Tanggal Order',
                 'Kode Customer',
-                'Nama Customer',
+                self::COL_CUSTOMER_NAME,
                 'Jumlah Item',
                 'Total Nilai (Rp)',
                 'Status',
                 'Catatan',
             ],
             $salesOrders,
-            static fn (SalesOrder $so): array => [
+            fn (SalesOrder $so): array => [
                 $so->so_number,
-                $so->order_date?->format('Y-m-d') ?? '-',
+                $this->formatDate($so->order_date),
                 $so->customer?->code ?? '-',
                 $so->customer?->name ?? '-',
                 $so->items_count ?? 0,
@@ -229,8 +223,8 @@ class SalesReportService
             $filename,
             [
                 'No. Surat Jalan',
-                'Nomor SO',
-                'Nama Customer',
+                self::COL_SO_NUMBER,
+                self::COL_CUSTOMER_NAME,
                 'Gudang',
                 'Tanggal Kirim',
                 'Status Kirim',
@@ -242,21 +236,39 @@ class SalesReportService
                 'Total Tagihan (Rp)',
             ],
             $deliveries,
-            static fn (Delivery $delivery): array => [
+            fn (Delivery $delivery): array => [
                 $delivery->delivery_number,
                 $delivery->salesOrder?->so_number ?? '-',
                 $delivery->salesOrder?->customer?->name ?? '-',
                 $delivery->warehouse?->name ?? '-',
-                $delivery->delivery_date?->format('Y-m-d') ?? '-',
+                $this->formatDate($delivery->delivery_date),
                 $delivery->status_label,
                 $delivery->driver ?? '-',
                 $delivery->vehicle_no ?? '-',
                 $delivery->invoice?->invoice_number ?? '-',
                 $delivery->invoice?->payment_status_label ?? '-',
-                $delivery->invoice?->paid_at?->format('Y-m-d') ?? '-',
+                $this->formatDate($delivery->invoice?->paid_at),
                 $delivery->invoice?->total_amount ?? $delivery->salesOrder?->total_amount ?? 0,
             ]
         );
+    }
+
+    private function applyDateRange(Builder $query, Request $request, string $column): Builder
+    {
+        return $query
+            ->when(
+                $request->filled('tanggal_dari'),
+                fn (Builder $q) => $q->whereDate($column, '>=', (string) $request->input('tanggal_dari'))
+            )
+            ->when(
+                $request->filled('tanggal_sampai'),
+                fn (Builder $q) => $q->whereDate($column, '<=', (string) $request->input('tanggal_sampai'))
+            );
+    }
+
+    private function formatDate(mixed $date): string
+    {
+        return $date instanceof \DateTimeInterface ? $date->format('Y-m-d') : '-';
     }
 
     /**
@@ -275,7 +287,7 @@ class SalesReportService
 
             fclose($handle);
         }, $filename, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Type' => self::CSV_CONTENT_TYPE,
         ]);
     }
 }

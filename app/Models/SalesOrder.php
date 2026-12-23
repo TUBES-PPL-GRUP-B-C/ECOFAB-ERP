@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Traits\InteractsWithSalesDocument;
 use App\Traits\Searchable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -13,6 +14,7 @@ use Illuminate\Support\Facades\Schema;
 class SalesOrder extends Model
 {
     use HasFactory;
+    use InteractsWithSalesDocument;
     use Searchable;
 
     public const STATUSES = [
@@ -59,14 +61,9 @@ class SalesOrder extends Model
         return $this->hasOne(Invoice::class);
     }
 
-    public function creator(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'created_by');
-    }
-
     public function getStatusLabelAttribute(): string
     {
-        return self::STATUSES[$this->status] ?? ucfirst((string) $this->status);
+        return $this->resolveLabel(self::STATUSES, $this->status);
     }
 
     /**
@@ -102,20 +99,13 @@ class SalesOrder extends Model
         return in_array($this->status, ['draft', 'cancelled'], true) && ! $this->hasDeliveries();
     }
 
-    /**
-     * Nomor SO berurutan per hari: SO-YYYYMMDD-001.
-     */
-    public static function generateNumber(): string
+    protected static function documentPrefix(): string
     {
-        $prefix = 'SO-' . now()->format('Ymd') . '-';
+        return 'SO';
+    }
 
-        $last = static::where('so_number', 'like', $prefix . '%')
-            ->orderByDesc('so_number')
-            ->lockForUpdate()
-            ->value('so_number');
-
-        $next = $last ? ((int) substr($last, -3)) + 1 : 1;
-
-        return $prefix . str_pad((string) $next, 3, '0', STR_PAD_LEFT);
+    protected static function documentNumberColumn(): string
+    {
+        return 'so_number';
     }
 }

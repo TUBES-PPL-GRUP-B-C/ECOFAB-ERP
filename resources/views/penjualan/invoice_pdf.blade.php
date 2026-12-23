@@ -18,6 +18,10 @@
         .right { text-align: right !important; }
         .center { text-align: center !important; }
         .total-row td { background: #f8fafc; font-weight: bold; font-size: 13px; color: #0f5132; }
+        .status-pill { display: inline-block; padding: 2px 8px; border-radius: 9999px; font-size: 10px; font-weight: bold; }
+        .status-paid { background: #dcfce7; color: #166534; }
+        .status-unpaid { background: #fef3c7; color: #92400e; }
+        .status-cancelled { background: #fee2e2; color: #991b1b; }
         .footer { margin-top: 28px; font-size: 10px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 10px; }
     </style>
 </head>
@@ -60,7 +64,19 @@
                 <div>No. Invoice: <strong>{{ $invoice->invoice_number }}</strong></div>
                 <div>Tanggal Terbit: {{ format_tanggal($invoice->issue_date) }}</div>
                 <div>Jatuh Tempo: {{ format_tanggal($invoice->due_date) }}</div>
-                <div>Status Pembayaran: <strong>{{ $invoice->payment_status_label }}</strong></div>
+                <div>Status Pembayaran:
+                    @php
+                        $statusClass = match ($invoice->payment_status) {
+                            'paid' => 'status-paid',
+                            'cancelled' => 'status-cancelled',
+                            default => 'status-unpaid',
+                        };
+                    @endphp
+                    <span class="status-pill {{ $statusClass }}">{{ $invoice->payment_status_label }}</span>
+                </div>
+                @if ($invoice->paid_at)
+                    <div>Tanggal Bayar: <strong>{{ format_tanggal($invoice->paid_at) }}</strong></div>
+                @endif
                 <div>No. Sales Order: {{ $invoice->salesOrder?->so_number ?? '-' }}</div>
                 <div>No. Surat Jalan: {{ $invoice->delivery?->delivery_number ?? '-' }}</div>
             </td>
@@ -95,7 +111,7 @@
     </table>
 
     <div class="footer">
-        Dokumen ini dicetak dari sistem internal EcoFab ERP berdasarkan data transaksi yang tercatat di server.
+        Dokumen ini dicetak dari sistem internal EcoFab ERP berdasarkan data transaksi yang tercatat di server. Dicetak pada {{ now()->format('d/m/Y H:i') }}.
     </div>
 </body>
 </html>

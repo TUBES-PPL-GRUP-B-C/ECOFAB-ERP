@@ -90,18 +90,15 @@ class ProductStockDispatchService implements ProductStockDispatcher
                     ->where('id', $row->id)
                     ->update(['qty' => $newQty]);
 
-                StockMovement::create([
-                    'movement_date' => now(),
-                    'material_id' => null,
-                    'product_id' => $productId,
-                    'from_warehouse_id' => $row->warehouse_id,
-                    'type' => 'out',
-                    'qty' => $take,
-                    'reference_type' => 'DO',
-                    'reference_id' => $locked->id,
-                    'notes' => "Pengiriman Penjualan #{$locked->delivery_number}",
-                    'created_by' => auth()->id() ?? $locked->created_by,
-                ]);
+                $this->recordMovement(
+                    $locked,
+                    $productId,
+                    $row->warehouse_id,
+                    $take,
+                    'out',
+                    'DO',
+                    "Pengiriman Penjualan #{$locked->delivery_number}"
+                );
 
                 $remaining = round($remaining - $take, 3);
             }
@@ -150,18 +147,15 @@ class ProductStockDispatchService implements ProductStockDispatcher
                 ]);
             }
 
-            StockMovement::create([
-                'movement_date' => now(),
-                'material_id' => null,
-                'product_id' => $mov->product_id,
-                'to_warehouse_id' => $mov->from_warehouse_id,
-                'type' => 'in',
-                'qty' => $qty,
-                'reference_type' => 'DO_CANCEL',
-                'reference_id' => $locked->id,
-                'notes' => "Pembatalan Pengiriman #{$locked->delivery_number}",
-                'created_by' => auth()->id() ?? $locked->created_by,
-            ]);
+            $this->recordMovement(
+                $locked,
+                (int) $mov->product_id,
+                $mov->from_warehouse_id,
+                $qty,
+                'in',
+                'DO_CANCEL',
+                "Pembatalan Pengiriman #{$locked->delivery_number}"
+            );
         }
 
         $locked->stock_deducted_at = null;
@@ -169,5 +163,35 @@ class ProductStockDispatchService implements ProductStockDispatcher
         $delivery->stock_deducted_at = null;
 
         return true;
+    }
+
+    private function recordMovement(
+        Delivery $delivery,
+        int $productId,
+        ?int $warehouseId,
+        float $qty,
+        string $type,
+        string $referenceType,
+        string $notes
+    ): void {
+        $payload = [
+            'movement_date' => now(),
+            'material_id' => null,
+            'product_id' => $productId,
+            'type' => $type,
+            'qty' => $qty,
+            'reference_type' => $referenceType,
+            'reference_id' => $delivery->id,
+            'notes' => $notes,
+            'created_by' => auth()->id() ?? $delivery->created_by,
+        ];
+
+        if ($type === 'out') {
+            $payload['from_warehouse_id'] = $warehouseId;
+        } else {
+            $payload['to_warehouse_id'] = $warehouseId;
+        }
+
+        StockMovement::create($payload);
     }
 }

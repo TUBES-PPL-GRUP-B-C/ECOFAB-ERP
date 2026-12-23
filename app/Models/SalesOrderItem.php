@@ -37,4 +37,14 @@ class SalesOrderItem extends Model
     {
         return $this->belongsTo(Product::class);
     }
+
+    public static function calculateSubtotal(float $qty, float $unitPrice): float
+    {
+        return round(round($qty, 3) * round($unitPrice, 2), 2);
+    }
+
+    public function formattedLabel(): string
+    {
+        return sprintf('%s (%s)', $this->product_name, format_angka((float) $this->qty, 3));
+    }
 }
